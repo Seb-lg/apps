@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:960px;margin:0 auto;padding:32px 20px 48px}
-h1{font-size:28px;margin:0 0 4px}
+h1{font-size:28px;margin:0 0 20px}
 .sub{color:var(--muted);margin:0 0 20px}
 #q{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin-bottom:20px}
 #q:focus{outline:2px solid var(--brand);outline-offset:1px}
@@ -29,7 +29,6 @@ h1{font-size:28px;margin:0 0 4px}
 <body>
 <main>
   <h1>Mes applis</h1>
-  <p class="sub">Petits outils pour les problèmes de tous les jours.</p>
   <input id="q" type="search" placeholder="Rechercher une appli…" aria-label="Rechercher une appli" autocomplete="off">
   <ul id="list" class="grid"></ul>
   <p id="empty" class="empty" hidden>Aucune appli ne correspond.</p>
