@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prix du GPL en France</title>
+<meta name="description" content="Carte des prix du GPLc en France, mise à jour en direct. Réglez votre prix maximum et lancez l'itinéraire en un clic.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+/* VOICE: utilitaire, calme, lisible au volant à l'arrêt
+   IDEA: une carte routière où chaque station est une étiquette de prix
+   PICTURE: la carte plein écran, le prix au litre sur chaque point
+   COLOUR and TYPE: vert GPL profond, bleu nuit pour le moins cher ; Inter
+   LAYOUT: carte plein écran, un seul panneau en bas avec le curseur */
+:root{color-scheme:light;--ink:#10201b;--muted:#46554f;--brand:#0b6e4f;--best:#1e3a8a;--line:#dde3e0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+#map{position:fixed;inset:0;background:#e9eeeb}
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:1000;margin:0 auto;max-width:560px;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -4px 20px rgba(16,32,27,.15);padding:16px 20px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:640px){.panel{bottom:16px;border-radius:20px}}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+label{font-size:14px;font-weight:600;color:var(--muted)}
+.val{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:36px;margin:4px 0;accent-color:var(--brand)}
+input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.meta span{white-space:nowrap}
+.pin{display:inline-block;transform:translate(-50%,-100%);text-decoration:none}
+.pin b{display:block;padding:4px 7px;border-radius:8px;background:var(--brand);color:#fff;font:700 13px/15px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
+.pin i{display:block;width:2px;height:7px;margin:0 auto;background:var(--brand)}
+.pin.best b{background:var(--best)}.pin.best i{background:var(--best)}
+.pin:focus-visible b{outline:3px solid #fff;box-shadow:0 0 0 5px var(--ink)}
+.leaflet-div-icon{background:none;border:0}
+.clu{display:flex;align-items:center;justify-content:center;flex-direction:column;width:56px;height:56px;border-radius:50%;background:#fff;border:3px solid var(--brand);color:var(--ink);font:700 13px/1.1 Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
+.clu small{font-weight:500;font-size:10px;color:var(--muted)}
+.msg{position:fixed;z-index:1001;top:16px;left:50%;transform:translateX(-50%);background:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px;max-width:calc(100% - 32px)}
+.msg[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Carte des stations GPL"></div>
+<div class="msg" id="msg">Chargement des prix…</div>
+<div class="panel">
+  <div class="row"><label for="max">Prix max</label><span class="val" id="val">—</span></div>
+  <input id="max" type="range" min="0.80" max="1.60" step="0.01" value="1.60" disabled>
+  <div class="meta"><span id="lo">—</span><span id="count">—</span><span id="hi">—</span></div>
+</div>
+<script>
+  // Journal : tout s'affiche dans la console (F12) avec le préfixe [GPL]
+  window.gplLog = (...a) => console.log('[GPL]', ...a);
+  const showErr = (t) => { const m = document.getElementById('msg'); if (m) { m.hidden = false; m.textContent = 'Erreur : ' + t; } };
+  window.addEventListener('error', (e) => { console.error('[GPL] erreur JS', e.message, e.filename, e.lineno); showErr(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); }, true);
+  window.addEventListener('unhandledrejection', (e) => { console.error('[GPL] promesse rejetée', e.reason); showErr(String(e.reason)); });
+  document.addEventListener('error', (e) => { if (e.target && (e.target.src || e.target.href)) { console.error('[GPL] échec de chargement', e.target.src || e.target.href); showErr('fichier non chargé : ' + (e.target.src || e.target.href)); } }, true);
+  gplLog('page chargée', location.href, navigator.userAgent);
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+<script>
+{
+  const API = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/exports/json';
+  const $ = (id) => document.getElementById(id);
+  const fmt = (p) => p.toFixed(3).replace('.', ',');
+  const fmt2 = (p) => p.toFixed(2).replace('.', ',');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  gplLog('bibliothèques', { leaflet: window.L && L.version, markercluster: !!(window.L && L.markerClusterGroup), maplibre: !!window.maplibregl, maplibreGL: !!(window.L && L.maplibreGL) });
+  const step = (name, fn, fallback) => {
+    try { const r = fn(); gplLog('ok :', name); return r; }
+    catch (e) { gplLog('ÉCHEC :', name, String(e && e.message), e && e.stack); const m = $('msg'); m.hidden = false; m.textContent = 'Erreur (' + name + ') : ' + (e && e.message); return fallback ? fallback() : undefined; }
+  };
+  const map = step('création de la carte', () => L.map('map', { zoomControl: false }).setView([46.6, 2.4], 6));
+  step('boutons de zoom', () => L.control.zoom({ position: 'topright' }).addTo(map));
+  // Fond de carte OpenFreeMap (données OpenStreetMap), gratuit et sans clé
+  step('fond de carte', () => L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty',
+    attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; contributeurs OpenStreetMap · Prix : data.economie.gouv.fr'
+  }).addTo(map));
+  const cluster = step('regroupement des points', () => L.markerClusterGroup({
+    maxClusterRadius: 60, showCoverageOnHover: false, spiderfyOnMaxZoom: true,
+    iconCreateFunction: (c) => {
+      const min = Math.min(...c.getAllChildMarkers().map((m) => m.options.price));
+      return L.divIcon({ html: '<div class="clu">' + fmt(min) + '<small>' + c.getChildCount() + ' stations</small></div>', className: '', iconSize: [0, 0] });
+    }
+  }).addTo(map), () => L.layerGroup().addTo(map));
+
+  let stations = [];
+  const slider = $('max');
+
+  function point(r) {
+    const g = r.geom || r.geo_point || r.geo_point_2d || r.coordonnees;
+    if (g && g.lat != null) return [+g.lat, +g.lon];
+    if (g && Array.isArray(g.coordinates)) return [+g.coordinates[1], +g.coordinates[0]];
+    if (typeof g === 'string' && g.includes(',')) { const [a, b] = g.split(',').map(Number); return [a, b]; }
+    if (r.latitude != null) { let la = +r.latitude, lo = +r.longitude; if (Math.abs(la) > 90) { la /= 100000; lo /= 100000; } return [la, lo]; }
+    return null;
+  }
+
+  function render() {
+    const max = +slider.value;
+    const shown = stations.filter((s) => s.price <= max + 1e-9);
+    const best = shown.reduce((m, s) => Math.min(m, s.price), Infinity);
+    cluster.clearLayers();
+    (cluster.addLayers ? cluster.addLayers.bind(cluster) : (ls) => ls.forEach((l) => cluster.addLayer(l)))(shown.map((s) => {
+      const nav = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=d';
+      const label = esc(s.name) + ', ' + fmt(s.price) + ' euros le litre. Itinéraire dans Plans';
+      const icon = L.divIcon({ className: '', iconSize: [0, 0],
+        html: '<a class="pin' + (s.price === best ? ' best' : '') + '" href="' + nav + '" target="_blank" rel="noopener" aria-label="' + label + '" title="' + label + '"><b>' + fmt(s.price) + '</b><i></i></a>' });
+      return L.marker([s.lat, s.lon], { icon, price: s.price, keyboard: false });
+    }));
+    gplLog('affichées', shown.length, 'stations sous', max);
+    $('val').textContent = fmt2(max) + ' €/L';
+    $('count').textContent = shown.length.toLocaleString('fr-FR') + (shown.length > 1 ? ' stations' : ' station');
+  }
+
+  async function load() {
+    const q = '?where=' + encodeURIComponent('gplc_prix is not null') + '&select=' + encodeURIComponent('id,adresse,ville,cp,geom,gplc_prix,gplc_maj');
+    let res;
+    gplLog('appel API', API + q);
+    try { res = await fetch(API + q); } catch (e) { console.error('[GPL] fetch échoué', e); throw new Error('réseau bloqué : ' + e.message); }
+    gplLog('réponse', res.status, res.headers.get('content-type'));
+    if (!res.ok) { gplLog('corps erreur', (await res.text()).slice(0, 500)); gplLog('2e essai sans select'); res = await fetch(API + '?where=' + encodeURIComponent('gplc_prix is not null')); gplLog('réponse 2', res.status); }
+    if (!res.ok) { gplLog('corps erreur 2', (await res.text()).slice(0, 500)); throw new Error('HTTP ' + res.status); }
+    const txt = await res.text();
+    gplLog('taille réponse', txt.length, 'début :', txt.slice(0, 400));
+    let rows = JSON.parse(txt);
+    if (rows && !Array.isArray(rows)) rows = rows.results || rows.records || [];
+    gplLog('lignes reçues', rows.length, JSON.stringify(rows[0]));
+    const cutoff = Date.now() - 30 * 864e5; // ignore les prix de plus de 30 jours
+    const parse = (keepOld) => rows.map((r) => {
+      const p = point(r); let price = parseFloat(String(r.gplc_prix).replace(',', '.'));
+      if (price > 10) price /= 1000; // ancien format en millièmes d'euro
+      if (!p || !(price > 0.3 && price < 3)) return null;
+      const t = r.gplc_maj ? Date.parse(r.gplc_maj) : NaN;
+      if (!keepOld && !isNaN(t) && t < cutoff) return null;
+      return { lat: p[0], lon: p[1], price, name: [r.adresse, r.ville].filter(Boolean).join(', ') };
+    }).filter(Boolean);
+    stations = parse(false);
+    if (!stations.length) stations = parse(true);
+    if (!stations.length) throw new Error(rows.length + ' lignes reçues, aucune lisible. Champs : ' + Object.keys(rows[0] || {}).join(', '));
+    if (!stations.length) throw new Error('aucune station');
+    gplLog('stations retenues', stations.length, stations[0]);
+    const prices = stations.map((s) => s.price);
+    const lo = Math.floor(Math.min(...prices) * 100) / 100, hi = Math.ceil(Math.max(...prices) * 100) / 100;
+    slider.min = lo; slider.max = hi; slider.value = hi; slider.disabled = false;
+    $('lo').textContent = fmt2(lo) + ' €'; $('hi').textContent = fmt2(hi) + ' €';
+    $('msg').hidden = true;
+    render();
+  }
+
+  let raf = 0;
+  slider.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+  gplLog('chargement des prix…');
+  load().catch((e) => { gplLog('ÉCHEC chargement des prix', String(e && e.message), e && e.stack); $('msg').textContent = 'Impossible de charger les prix pour le moment (' + e.message + '). Réessayez dans quelques minutes.'; });
+}
+</script>
+</body>
+</html>

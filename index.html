@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes applis</title>
+<meta name="description" content="Mes petites applis web du quotidien.">
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--ink:#14201b;--muted:#5a6762;--line:#dfe4e1;--brand:#0b6e4f}
+@media (prefers-color-scheme:dark){:root{--bg:#111614;--card:#1a211e;--ink:#e8eeeb;--muted:#9aa7a1;--line:#2a3430;--brand:#4cc79a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:28px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+#q{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin-bottom:20px}
+#q:focus{outline:2px solid var(--brand);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;list-style:none;padding:0;margin:0}
+.card{display:flex;flex-direction:column;gap:6px;height:100%;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.card:hover,.card:focus-visible{border-color:var(--brand);transform:translateY(-2px);outline:none}
+.emoji{font-size:28px;line-height:1}
+.name{font-weight:650;font-size:17px}
+.desc{color:var(--muted);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.tag{font-size:12px;color:var(--brand);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mes applis</h1>
+  <p class="sub">Petits outils pour les problèmes de tous les jours.</p>
+  <input id="q" type="search" placeholder="Rechercher une appli…" aria-label="Rechercher une appli" autocomplete="off">
+  <ul id="list" class="grid"></ul>
+  <p id="empty" class="empty" hidden>Aucune appli ne correspond.</p>
+</main>
+<script>
+const list = document.getElementById('list');
+const empty = document.getElementById('empty');
+const q = document.getElementById('q');
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+let apps = [];
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+function render() {
+  const terms = norm(q.value).split(/\s+/).filter(Boolean);
+  const shown = apps.filter(a => terms.every(t => a._hay.includes(t)));
+  list.replaceChildren(...shown.map(a => {
+    const li = el('li');
+    const link = el('a', 'card');
+    link.href = './' + encodeURIComponent(a.id) + '/';
+    if (a.emoji) link.append(el('span', 'emoji', a.emoji));
+    link.append(el('span', 'name', a.name || a.id));
+    if (a.description) link.append(el('span', 'desc', a.description));
+    if (a.tags && a.tags.length) {
+      const tags = el('span', 'tags');
+      a.tags.forEach(t => tags.append(el('span', 'tag', t)));
+      link.append(tags);
+    }
+    li.append(link);
+    return li;
+  }));
+  empty.hidden = shown.length > 0;
+}
+
+fetch('apps.json', { cache: 'no-cache' })
+  .then(r => r.json())
+  .then(data => {
+    apps = data.map(a => ({ ...a, _hay: norm([a.id, a.name, a.description, (a.tags || []).join(' ')].join(' ')) }))
+               .sort((x, y) => (x.name || x.id).localeCompare(y.name || y.id, 'fr'));
+    render();
+  })
+  .catch(() => { empty.textContent = 'Impossible de charger la liste des applis.'; empty.hidden = false; });
+
+q.addEventListener('input', render);
+document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+</script>
+</body>
+</html>

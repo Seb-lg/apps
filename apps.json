@@ -1,0 +1,9 @@
+[
+  {
+    "id": "gpl",
+    "name": "Prix du GPL",
+    "description": "Carte des stations GPL en France avec le prix en direct, un prix maximum réglable et l'itinéraire en un clic.",
+    "emoji": "⛽",
+    "tags": ["voiture", "carte", "prix"]
+  }
+]
