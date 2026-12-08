@@ -28,12 +28,12 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
 .meta span{white-space:nowrap}
 .pin{display:inline-block;transform:translate(-50%,-100%);text-decoration:none}
-.pin b{display:block;padding:4px 7px;border-radius:8px;background:var(--brand);color:#fff;font:700 13px/15px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
-.pin i{display:block;width:2px;height:7px;margin:0 auto;background:var(--brand)}
+.pin b{display:block;padding:4px 7px;border-radius:8px;background:var(--c,var(--brand));color:#fff;font:700 13px/15px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
+.pin i{display:block;width:2px;height:7px;margin:0 auto;background:var(--c,var(--brand))}
 .pin.best b{background:var(--best)}.pin.best i{background:var(--best)}
 .pin:focus-visible b{outline:3px solid #fff;box-shadow:0 0 0 5px var(--ink)}
 .leaflet-div-icon{background:none;border:0}
-.clu{display:flex;align-items:center;justify-content:center;flex-direction:column;width:56px;height:56px;border-radius:50%;background:#fff;border:3px solid var(--brand);color:var(--ink);font:700 13px/1.1 Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
+.clu{display:flex;align-items:center;justify-content:center;flex-direction:column;width:56px;height:56px;border-radius:50%;background:#fff;border:3px solid var(--c,var(--brand));color:var(--ink);font:700 13px/1.1 Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
 .clu small{font-weight:500;font-size:10px;color:var(--muted)}
 .msg{position:fixed;z-index:1001;top:16px;left:50%;transform:translateX(-50%);background:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px;max-width:calc(100% - 32px)}
 .msg[hidden]{display:none}
@@ -83,11 +83,19 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
     maxClusterRadius: 60, showCoverageOnHover: false, spiderfyOnMaxZoom: true,
     iconCreateFunction: (c) => {
       const min = Math.min(...c.getAllChildMarkers().map((m) => m.options.price));
-      return L.divIcon({ html: '<div class="clu">' + fmt(min) + '<small>' + c.getChildCount() + ' stations</small></div>', className: '', iconSize: [0, 0] });
+      return L.divIcon({ html: '<div class="clu" style="--c:' + color(min) + '">' + fmt(min) + '<small>' + c.getChildCount() + ' stations</small></div>', className: '', iconSize: [0, 0] });
     }
   }).addTo(map), () => L.layerGroup().addTo(map));
 
-  let stations = [];
+  let stations = [], sorted = [];
+  // Couleur selon le rang du prix parmi toutes les stations : du vert (les moins chères) au rouge (les plus chères), sur toute la plage
+  function color(p) {
+    let a = 0, b = sorted.length;
+    while (a < b) { const m = (a + b) >> 1; if (sorted[m] < p) a = m + 1; else b = m; }
+    let c = a; while (c < sorted.length && sorted[c] === p) c++;
+    const t = sorted.length > 1 ? ((a + c - 1) / 2) / (sorted.length - 1) : 0;
+    return 'hsl(' + Math.round(140 * (1 - t)) + ' 75% 36%)';
+  }
   const slider = $('max');
 
   function point(r) {
@@ -108,7 +116,7 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
       const nav = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=d';
       const label = esc(s.name) + ', ' + fmt(s.price) + ' euros le litre. Itinéraire dans Plans';
       const icon = L.divIcon({ className: '', iconSize: [0, 0],
-        html: '<a class="pin' + (s.price === best ? ' best' : '') + '" href="' + nav + '" target="_blank" rel="noopener" aria-label="' + label + '" title="' + label + '"><b>' + fmt(s.price) + '</b><i></i></a>' });
+        html: '<a class="pin' + (s.price === best ? ' best' : '') + '" style="--c:' + color(s.price) + '" href="' + nav + '" target="_blank" rel="noopener" aria-label="' + label + '" title="' + label + '"><b>' + fmt(s.price) + '</b><i></i></a>' });
       return L.marker([s.lat, s.lon], { icon, price: s.price, keyboard: false });
     }));
     gplLog('affichées', shown.length, 'stations sous', max);
@@ -144,6 +152,7 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
     if (!stations.length) throw new Error('aucune station');
     gplLog('stations retenues', stations.length, stations[0]);
     const prices = stations.map((s) => s.price);
+    sorted = prices.slice().sort((x, y) => x - y);
     const lo = Math.floor(Math.min(...prices) * 100) / 100, hi = Math.ceil(Math.max(...prices) * 100) / 100;
     slider.min = lo; slider.max = hi; slider.value = hi; slider.disabled = false;
     $('lo').textContent = fmt2(lo) + ' €'; $('hi').textContent = fmt2(hi) + ' €';
