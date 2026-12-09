@@ -35,12 +35,24 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
 .leaflet-div-icon{background:none;border:0}
 .clu{display:flex;align-items:center;justify-content:center;flex-direction:column;width:56px;height:56px;border-radius:50%;background:#fff;border:3px solid var(--c,var(--brand));color:var(--ink);font:700 13px/1.1 Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
 .clu small{font-weight:500;font-size:10px;color:var(--muted)}
-.msg{position:fixed;z-index:1001;top:16px;left:50%;transform:translateX(-50%);background:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px;max-width:calc(100% - 32px)}
+.msg{position:fixed;z-index:1001;top:72px;left:50%;transform:translateX(-50%);background:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px;max-width:calc(100% - 32px)}
 .msg[hidden]{display:none}
+.search{position:fixed;z-index:1002;top:12px;left:12px;right:60px;max-width:360px}
+.search input{width:100%;font:inherit;padding:11px 14px;border:0;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.search input:focus{outline:3px solid var(--brand);outline-offset:1px}
+.search ul{list-style:none;margin:6px 0 0;padding:4px;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.search ul[hidden]{display:none}
+.search li{padding:10px 12px;border-radius:8px;cursor:pointer}
+.search li small{color:var(--muted)}
+.search li[aria-selected=true],.search li:hover{background:#eef3f0}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Carte des stations GPL"></div>
+<div class="search" role="search">
+  <input id="city" type="search" placeholder="Rechercher une ville…" aria-label="Rechercher une ville" autocomplete="off" role="combobox" aria-controls="cities" aria-expanded="false">
+  <ul id="cities" role="listbox" hidden></ul>
+</div>
 <div class="msg" id="msg">Chargement des prix…</div>
 <div class="panel">
   <div class="row"><label for="max">Prix max</label><span class="val" id="val">—</span></div>
@@ -162,6 +174,45 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
 
   let raf = 0;
   slider.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+  // Recherche de ville : API officielle des communes (geo.api.gouv.fr), gratuite et sans clé
+  const city = $('city'), list = $('cities');
+  let found = [], sel = -1, timer = 0, seq = 0;
+  const close = () => { list.hidden = true; city.setAttribute('aria-expanded', 'false'); sel = -1; };
+  const go = (c) => {
+    if (!c) return;
+    city.value = c.nom; close(); city.blur();
+    map.flyTo([c.centre.coordinates[1], c.centre.coordinates[0]], 12, { duration: 0.8 });
+  };
+  const show = () => {
+    list.innerHTML = found.map((c, i) => '<li role="option" id="city' + i + '" aria-selected="' + (i === sel) + '" data-i="' + i + '">' + esc(c.nom) + ' <small>' + esc((c.codesPostaux || [])[0] || c.codeDepartement || '') + '</small></li>').join('');
+    list.hidden = !found.length; city.setAttribute('aria-expanded', String(!!found.length));
+    if (sel >= 0) city.setAttribute('aria-activedescendant', 'city' + sel); else city.removeAttribute('aria-activedescendant');
+  };
+  city.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = city.value.trim();
+    if (q.length < 2) { found = []; close(); return; }
+    timer = setTimeout(async () => {
+      const n = ++seq;
+      try {
+        const isCp = /^\d{5}$/.test(q);
+        const r = await fetch('https://geo.api.gouv.fr/communes?' + (isCp ? 'codePostal=' : 'nom=') + encodeURIComponent(q) + '&fields=nom,centre,codesPostaux,codeDepartement&boost=population&limit=6');
+        const data = await r.json();
+        if (n !== seq) return;
+        found = data.filter((c) => c.centre); sel = found.length ? 0 : -1; show();
+      } catch (e) { gplLog('ÉCHEC recherche ville', String(e && e.message)); }
+    }, 200);
+  });
+  city.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && found.length) { sel = (sel + 1) % found.length; show(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && found.length) { sel = (sel - 1 + found.length) % found.length; show(); e.preventDefault(); }
+    else if (e.key === 'Enter') { go(found[sel >= 0 ? sel : 0]); e.preventDefault(); }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); go(found[+li.dataset.i]); } });
+  city.addEventListener('blur', () => setTimeout(close, 150));
+  L.DomEvent.disableClickPropagation(document.querySelector('.search'));
+
   gplLog('chargement des prix…');
   load().catch((e) => { gplLog('ÉCHEC chargement des prix', String(e && e.message), e && e.stack); $('msg').textContent = 'Impossible de charger les prix pour le moment (' + e.message + '). Réessayez dans quelques minutes.'; });
 }
