@@ -489,7 +489,7 @@ const Trip = (() => {
     stopMarks.forEach((m) => m.remove());
     const tag = (text, c, p, name) => { const b = el('button', 'mk', text); b.type = 'button'; b.style.setProperty('--c', c); const pop = el('div'); pop.append(el('b', '', name), ...(p ? [link(plans(p), 'Ouvrir dans Plans')] : [])); return marker(b, (p || {}).at, pop); };
     stopMarks = [tag('Départ', '#10201b', trip.a, trip.a.label), ...fuels.map((s) => tag(nf(s.price, 3) + ' €', '#0b6e4f', s, 'Plein à ' + s.name)), tag('Arrivée', '#10201b', trip.b, trip.b.label)];
-    const box = new maplibregl.LngLatBounds(); r.coords.forEach((c) => box.extend(c)); map.fitBounds(box, { padding: 50, duration: 600 });
+    const box = new maplibregl.LngLatBounds(); r.coords.forEach((c) => box.extend(c)); map.fitBounds(box, { padding: innerWidth < 860 ? { top: 50, bottom: 75, left: 50, right: 50 } : 60, duration: 600 });
   }
 
   function renderSpec() {
