@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apps-nginx
+data:
+  default.conf: |
+    # Résolution DNS à la demande : nginx démarre même si le service llm n'existe pas encore.
+    resolver kube-dns.kube-system.svc.cluster.local valid=30s;
+
+    server {
+      listen 8080;
+      root /git/current;
+      index index.html;
+
+      gzip on;
+      gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+      gzip_min_length 1024;
+
+      # Ne pas servir les fichiers de déploiement ni ceux de git.
+      location ^~ /deploy/ { return 404; }
+      location ~ /\. { return 404; }
+
+      location / {
+        try_files $uri $uri/ =404;
+      }
+
+      # Même adresse que le site : pas de CORS, pas de contenu mixte.
+      # /llm/v1/chat/completions -> http://llm:8080/v1/chat/completions
+      location /llm/ {
+        set $llm http://llm.apps.svc.cluster.local:8080;
+        rewrite ^/llm/(.*)$ /$1 break;
+        proxy_pass $llm;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_buffering off;          # réponses en streaming
+        proxy_read_timeout 300s;      # un LLM sur CPU peut être lent
+        proxy_send_timeout 300s;
+        client_max_body_size 4m;
+      }
+    }

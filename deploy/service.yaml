@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: apps
+spec:
+  selector: { app: apps }
+  ports:
+    - { name: http, port: 80, targetPort: http }
