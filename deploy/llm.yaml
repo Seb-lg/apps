@@ -1,15 +1,17 @@
 # Le site appelle /llm/... et nginx relaie vers le service "llm" (port 8080 dans le cluster).
-# Ici, le service pointe vers LM Studio, qui tourne hors Kubernetes.
+# Ici, le service pointe vers Ollama installé directement sur une machine (hors Kubernetes).
 #
-# Dans LM Studio : onglet Developer > Settings, active « Serve on Local Network »
-# (sinon il n'écoute que sur 127.0.0.1 et le cluster ne peut pas le joindre).
+# Ollama n'écoute que sur 127.0.0.1 par défaut. Pour que le cluster le joigne :
+#   sudo systemctl edit ollama    ->  [Service]
+#                                     Environment="OLLAMA_HOST=0.0.0.0:11434"
+#   sudo systemctl restart ollama
 apiVersion: v1
 kind: Service
 metadata:
   name: llm
 spec:
   ports:
-    - { name: http, port: 8080, targetPort: 1234 }
+    - { name: http, port: 8080, targetPort: 11434 }
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -19,6 +21,6 @@ metadata:
     kubernetes.io/service-name: llm
 addressType: IPv4
 ports:
-  - { name: http, port: 1234 }        # port de LM Studio (1234 par défaut)
+  - { name: http, port: 11434 }       # port d'Ollama (11434 par défaut)
 endpoints:
-  - addresses: ["192.168.1.10"]       # IP LAN de la machine qui fait tourner LM Studio (pas 127.0.0.1)
+  - addresses: ["192.168.1.10"]       # IP LAN de la machine qui fait tourner Ollama (pas 127.0.0.1)
