@@ -28,7 +28,8 @@ Le certificat du site est créé tout seul grâce à l'annotation de `ingress.ya
 
 ## 3. Brancher le LLM
 
-Ouvre `llm.yaml`, choisis le cas (LLM dans le cluster ou sur la machine), puis décommente
+Le LLM tourne dans LM Studio, hors du cluster. Dans LM Studio, active « Serve on Local Network ».
+Dans `llm.yaml`, mets l'IP LAN de la machine LM Studio (même si c'est le serveur lui-même), puis décommente
 `- llm.yaml` dans `kustomization.yaml` et relance `kubectl apply -k deploy/`.
 
 Dans le planificateur, onglet « Mon LLM » : adresse `https://apps.maison/llm/v1`.
