@@ -28,8 +28,8 @@ Le certificat du site est créé tout seul grâce à l'annotation de `ingress.ya
 
 ## 3. Brancher le LLM
 
-Le LLM tourne dans Ollama, hors du cluster. Fais-le écouter sur le réseau (`OLLAMA_HOST=0.0.0.0`, voir `llm.yaml`).
-Dans `llm.yaml`, mets l'IP LAN de la machine Ollama (même si c'est le serveur lui-même), puis décommente
+Le LLM tourne dans LM Studio, hors du cluster. Dans LM Studio, active « Serve on Local Network ».
+Dans `llm.yaml`, mets l'IP LAN de la machine LM Studio (même si c'est le serveur lui-même), puis décommente
 `- llm.yaml` dans `kustomization.yaml` et relance `kubectl apply -k deploy/`.
 
 Dans le planificateur, onglet « Mon LLM » : adresse `https://apps.maison/llm/v1`.
