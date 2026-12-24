@@ -5,5 +5,12 @@
     "description": "Carte des stations GPL en France avec le prix en direct, un prix maximum réglable et l'itinéraire en un clic.",
     "emoji": "⛽",
     "tags": ["voiture", "carte", "prix"]
+  },
+  {
+    "id": "trajet",
+    "name": "Mon trajet",
+    "description": "Un départ, une destination, votre conso : les pleins au bon endroit et les curiosités qui valent le détour.",
+    "emoji": "🧭",
+    "tags": ["voiture", "carte", "voyage"]
   }
 ]
