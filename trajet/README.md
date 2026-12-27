@@ -7,12 +7,18 @@ Page statique : tout le calcul se fait dans `index.html`.
 | Adresses | Géoplateforme (IGN) |
 | Itinéraire | Serveur public OSRM, une requête par seconde au plus |
 | Prix des carburants | data.economie.gouv.fr, prix de plus de 30 jours ignorés |
+| Températures | Open-Meteo, 15 jours au plus, ou saisies à la main |
 | Curiosités | `lieux.json`, généré par `lieux.py` depuis Overture Maps |
 | Restaurants et horaires | OpenStreetMap en direct, via public.opendatasoft.com. Un tiers environ des fiches ont des horaires |
 
 Pour rafraîchir les curiosités : `pip install pyarrow && python3 lieux.py <version Overture>` (environ 3 minutes).
 
 En local, passer par `python3 -m http.server` : ouvert en double-clic, le fichier ne peut pas lire `lieux.json`.
+
+## Carburants
+
+- **GPL + essence** : la page suit les deux réservoirs et choisit, kilomètre par kilomètre, le carburant le moins cher selon sa conso et son prix. La marge est gardée en essence.
+- **Froid** : le conseil dépend du carburant, de la date et de la température mini attendue. Gazole d'hiver jusqu'à −15 °C, « grand froid » jusqu'à −20 °C ; mélange de GPL d'hiver d'octobre à mars environ. Les prix publics ne disent pas quelle qualité vend une station. Les seuils sont dans `coldAdvice`.
 
 ## Brancher un LLM local
 
