@@ -15,6 +15,13 @@ Pour rafraîchir les curiosités : `pip install pyarrow && python3 lieux.py <ver
 
 En local, passer par `python3 -m http.server` : ouvert en double-clic, le fichier ne peut pas lire `lieux.json`.
 
+## Utilisation
+
+Une destination suffit : le dernier départ et le dernier véhicule sont repris. Les autres réglages sont dans des sections repliées, résumées sur leur ligne.
+
+- **Véhicules** : nom, carburants, consos, pleins et marge, enregistrés dans le navigateur (`localStorage`), donc propres à chaque appareil et à chaque adresse du site.
+- **Waze** : son lien n'accepte qu'une destination, sans étapes. Chaque arrêt a donc le sien.
+
 ## Carburants
 
 - **GPL + essence** : la page suit les deux réservoirs et choisit, kilomètre par kilomètre, le carburant le moins cher selon sa conso et son prix. La marge est gardée en essence.
@@ -22,13 +29,13 @@ En local, passer par `python3 -m http.server` : ouvert en double-clic, le fichie
 
 ## Brancher un LLM local
 
-Dans la page, « Mon LLM » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
+Dans la page, « Demander à mon LLM », puis « Réglages » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
 
 Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants`, `chercher_lieux`, `chercher_stations`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
 
 Le modèle doit savoir appeler des outils, avec un contexte d'au moins 16 000 tokens (réglage « Context Length » au chargement du modèle dans LM Studio).
 
-Le plus simple est de servir le LLM à la même adresse que le site, par exemple sous `/llm/` : on met alors `/llm/v1` dans « Mon LLM », sans réglage CORS ni souci de HTTP/HTTPS. Le proxy doit retirer le préfixe `/llm` et accepter des réponses lentes (jusqu'à 3 minutes).
+Le plus simple est de servir le LLM à la même adresse que le site, par exemple sous `/llm/` : on met alors `/llm/v1` dans « Réglages », sans réglage CORS ni souci de HTTP/HTTPS. Le proxy doit retirer le préfixe `/llm` et accepter des réponses lentes (jusqu'à 3 minutes).
 
 Si le LLM est à une autre adresse :
 

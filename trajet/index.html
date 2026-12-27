@@ -46,7 +46,7 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--brand)}
 .chips input:checked+span{background:var(--poi);border-color:var(--poi);color:#fff}
 .chips input:focus-visible+span{outline:3px solid var(--brand);outline-offset:2px}
 textarea{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical}
-#ask{margin-bottom:24px}#ask .go{margin-top:0}
+#ask{margin-bottom:16px}#ask .go{margin-top:0}
 .ask-b{display:flex;gap:8px;margin-top:8px}.stop{flex:none;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:600;cursor:pointer}
 #trace{list-style:none;margin:16px 0 0;padding:0;font-size:14px;color:var(--muted)}
 #trace li{padding:6px 0 6px 24px;position:relative}
@@ -57,7 +57,21 @@ textarea{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px soli
 @keyframes turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){#trace li.run::before{animation:none}}
 #answer{white-space:pre-line;margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft)}
-details{margin-top:16px}summary{font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
+details{margin-top:12px}summary{font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
+.sec{margin:0;border-bottom:1px solid var(--line)}
+#d-when{border-top:1px solid var(--line)}
+.sec>summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;list-style:none;font-size:16px;color:var(--ink)}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary span{flex:none}
+.sec>summary small{flex:1;font-size:14px;font-weight:400;color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px auto;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sec[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.sec>.in{padding:4px 0 16px}
+#result{margin-bottom:20px}#d-llm{margin-top:8px;border-top:1px solid var(--line)}
+#cars{margin-bottom:16px}
+.save{margin-top:8px;padding:14px;border-radius:10px;background:var(--soft)}.save-b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
+.btn{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-weight:600;cursor:pointer}.btn:disabled{opacity:.55;cursor:default}
+#car-h{margin:6px 0 0}#car-h:empty{display:none}
 .go{width:100%;height:52px;margin-top:20px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}
 .go:hover{background:#095a41}.go:disabled{opacity:.6;cursor:progress}
 #status{margin-top:12px;min-height:22px;font-size:14px;color:var(--muted)}
@@ -72,7 +86,7 @@ details{margin-top:16px}summary{font-size:14px;font-weight:600;color:var(--muted
 .steps .fuel{--c:var(--brand)}.steps .poi{--c:var(--poi)}
 .steps b,.steps small{display:block}.steps small{font-size:14px;color:var(--muted)}
 .steps a,.list a{color:var(--brand)}
-.nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:4px}.nav a{padding:6px 0;font-weight:600;color:var(--brand)}.steps .link{font-size:16px}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
 .oh.open{color:var(--brand)!important;font-weight:600}.oh.closed{color:var(--err)!important}
@@ -92,18 +106,16 @@ details{margin-top:16px}summary{font-size:14px;font-weight:600;color:var(--muted
 <main id="panel">
   <h1>Mon trajet</h1>
   <form id="form" autocomplete="off">
-    <div id="ask" hidden><label class="lab" for="wish">Demandez à votre LLM</label>
-      <textarea id="wish" rows="3" placeholder="Paris-Lyon en GPL demain à 8 h, trouve-moi un resto ouvert à 13 h et une belle vue"></textarea>
-      <div class="ask-b"><button type="button" class="go" id="ask-go">Demander</button><button type="button" class="stop" id="ask-stop" hidden>Arrêter</button></div>
-      <ol id="trace" aria-label="Ce que fait votre LLM" hidden></ol><p id="answer" role="status" hidden></p>
-      <button type="button" class="link" id="ask-new" hidden>Nouvelle conversation</button></div>
     <div class="place"><label class="lab" for="from">Départ</label>
       <input id="from" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="from-l" aria-autocomplete="list"><ul id="from-l" role="listbox" hidden></ul>
       <button type="button" class="link" id="here">Partir de ma position</button></div>
     <div class="place"><label class="lab" for="to">Destination</label>
       <input id="to" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="to-l" aria-autocomplete="list"><ul id="to-l" role="listbox" hidden></ul></div>
+    <details class="sec" id="d-when"><summary><span>Quand</span><small id="d-when-s"></small></summary><div class="in">
     <div class="two"><div><label class="lab" for="day">Jour</label><input id="day" type="date" required></div><div><label class="lab" for="at">Heure de départ</label><input id="at" type="time" value="08:00" required></div></div>
-    <fieldset><legend>Ma voiture</legend>
+    </div></details>
+    <details class="sec" id="d-car"><summary><span>Ma voiture</span><small id="d-car-s"></small></summary><div class="in">
+      <div id="cars" hidden><label class="lab" for="car">Véhicule</label><select id="car"></select></div>
       <div class="two">
         <div><label class="lab" for="fuel">Carburant</label><select id="fuel"><option value="gplc">GPL</option><option value="e10">Essence SP95-E10</option><option value="sp95">Essence SP95</option><option value="sp98">Essence SP98</option><option value="gazole">Diesel</option><option value="e85">Éthanol E85</option></select></div>
         <div><label class="lab" for="conso">Conso (L/100 km)</label><input id="conso" type="number" inputmode="decimal" min="1" max="40" step="0.1" value="9" required></div>
@@ -124,31 +136,44 @@ details{margin-top:16px}summary{font-size:14px;font-weight:600;color:var(--muted
         <div><label class="lab" for="tmin">Froid sur place (°C)</label><input id="tmin" type="number" min="-40" max="45" step="1" placeholder="Prévision météo"></div>
         <div><label class="lab" for="near">Dernier plein près de l’arrivée</label><select id="near"><option value="auto">Selon le froid</option><option value="oui">Oui</option><option value="non">Non</option></select></div>
       </div>
-    </fieldset>
-    <fieldset><legend>Mes repas en route</legend><div class="chips" id="meals"></div></fieldset>
+      <div class="save"><label class="lab" for="car-name">Nom du véhicule</label><input id="car-name" type="text" maxlength="40" placeholder="Ma voiture">
+        <div class="save-b"><button type="button" class="btn" id="car-save">Enregistrer</button><button type="button" class="link" id="car-new" hidden>Ajouter comme nouveau véhicule</button><button type="button" class="link" id="car-del" hidden>Supprimer</button></div>
+        <p class="hint" id="car-h" role="status"></p></div>
+    </div></details>
+    <details class="sec" id="d-stops"><summary><span>Repas et curiosités</span><small id="d-stops-s"></small></summary><div class="in">
+    <fieldset style="margin-top:0"><legend>Mes repas en route</legend><div class="chips" id="meals"></div></fieldset>
     <fieldset><legend>Ma curiosité</legend>
       <div class="chips" id="cats"></div>
       <div style="margin-top:12px"><label class="lab" for="free">Autre chose ?</label><input id="free" type="text" placeholder="moulin, abbaye, resto pour midi…"><p class="hint" id="free-h" hidden style="margin-top:6px"></p></div>
       <div style="margin-top:12px"><label class="lab" for="detour">À moins de <output id="detour-o">5 km</output> de la route</label><input id="detour" type="range" min="1" max="20" step="1" value="5"></div>
     </fieldset>
+    </div></details>
     <button class="go" id="go">Tracer mon trajet</button>
     <div id="status" role="status"></div>
-    <details id="ai"><summary>Mon LLM</summary>
+    <details class="sec" id="d-llm"><summary><span>Demander à mon LLM</span><small id="d-llm-s"></small></summary><div class="in">
+    <div id="ask" hidden><label class="lab" for="wish">Demandez à votre LLM</label>
+      <textarea id="wish" rows="3" placeholder="Paris-Lyon en GPL demain à 8 h, trouve-moi un resto ouvert à 13 h et une belle vue"></textarea>
+      <div class="ask-b"><button type="button" class="go" id="ask-go">Demander</button><button type="button" class="stop" id="ask-stop" hidden>Arrêter</button></div>
+      <ol id="trace" aria-label="Ce que fait votre LLM" hidden></ol><p id="answer" role="status" hidden></p>
+      <button type="button" class="link" id="ask-new" hidden>Nouvelle conversation</button></div>
+    <details id="ai"><summary>Réglages</summary>
       <p class="hint">Un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp). Il cherche lui-même des restaurants ouverts, des lieux et des stations, puis modifie le trajet. Le modèle doit savoir appeler des outils.</p>
       <label class="lab" for="ai-url">Adresse du serveur</label><input id="ai-url" type="text" inputmode="url" placeholder="/llm/v1 ou https://llm.maison/v1">
       <label class="lab" for="ai-model" style="margin-top:12px">Nom du modèle</label><input id="ai-model" type="text" autocapitalize="off">
     </details>
+    </div></details>
   </form>
   <section id="result" hidden>
     <h2>Le trajet</h2>
     <dl class="sum"><div><dt>Distance</dt><dd id="s-km"></dd></div><div><dt>Conduite</dt><dd id="s-h"></dd></div><div><dt>Carburant</dt><dd id="s-eur"></dd></div></dl>
     <div id="notes"></div>
+    <details class="more"><summary>Détails et conseils</summary><div id="tips"></div></details>
     <ol class="steps" id="steps"></ol>
     <div class="nav" id="nav"></div>
   </section>
-  <section id="spec" hidden><h2>À goûter en route</h2><ul class="list" id="spec-l"></ul></section>
-  <section id="eat" hidden><h2>Où manger</h2><div id="eat-l"></div></section>
-  <section id="pois" hidden><h2>À voir en route</h2><p class="hint" id="pois-h"></p><ul class="list" id="pois-l"></ul><button type="button" class="link" id="more" hidden>En voir plus</button></section>
+  <details class="sec" id="eat" hidden><summary><span>Où manger</span><small id="eat-s"></small></summary><div class="in" id="eat-l"></div></details>
+  <details class="sec" id="pois" hidden><summary><span>À voir en route</span><small id="pois-s"></small></summary><div class="in"><p class="hint" id="pois-h"></p><ul class="list" id="pois-l"></ul><button type="button" class="link" id="more" hidden>En voir plus</button></div></details>
+  <details class="sec" id="spec" hidden><summary><span>À goûter en route</span><small id="spec-s"></small></summary><ul class="list in" id="spec-l"></ul></details>
 </main>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script id="logic">
@@ -535,6 +560,8 @@ const Trip = (() => {
     return async () => { if (!ends[id]) { const q = inp.value.trim(); const r = q.length > 2 ? await geocode(q) : []; if (!r.length) throw new Error((id === 'from' ? 'Départ' : 'Destination') + ' introuvable. Choisissez un lieu dans la liste.'); pick(r[0]); } return ends[id]; };
   }
   const resolveFrom = placeInput('from'), resolveTo = placeInput('to');
+  // Le dernier départ est repris : il ne reste que la destination à saisir
+  try { const f = JSON.parse(localStorage.getItem('trajet-depart')); if (f && f.label && Array.isArray(f.at)) { ends.from = f; $('from').value = f.label; } } catch (e) { log('départ illisible', e); }
   $('here').onclick = () => {
     if (!navigator.geolocation) return say('La position n’est pas disponible dans ce navigateur.', true);
     say('Recherche de votre position…');
@@ -551,7 +578,7 @@ const Trip = (() => {
   const MEALS = { midi: { label: 'Déjeuner', le: 'le déjeuner', from: 11.75, to: 13.5 }, soir: { label: 'Dîner', le: 'le dîner', from: 19, to: 21 } };
   for (const [k, m] of Object.entries(MEALS)) { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.name = 'meal'; l.append(i, el('span', '', m.label)); $('meals').append(l); }
   const tick = (name, list) => list.forEach((v) => { const i = document.querySelector('[name=' + name + '][value="' + v + '"]'); if (i) i.checked = true; });
-  const KEEP = ['at', 'fuel', 'conso', 'tank', 'reserve', 'fuel2', 'conso2', 'tank2', 'level2', 'near', 'detour', 'free', 'ai-url', 'ai-model'];
+  const KEEP = ['at', 'fuel', 'conso', 'tank', 'reserve', 'fuel2', 'conso2', 'tank2', 'level2', 'detour', 'free', 'ai-url', 'ai-model'];
   try { const s = JSON.parse(localStorage.getItem('trajet') || '{}'); KEEP.forEach((k) => { if (s[k] != null) $(k).value = s[k]; }); tick('cat', s.cats || []); tick('meal', s.meals || []); if (s.dual != null) $('dual').checked = s.dual; } catch (e) { log('réglages illisibles', e); }
   const ticked = (name) => [...document.querySelectorAll('[name=' + name + ']:checked')].map((i) => i.value);
   const cats = () => ticked('cat');
@@ -573,13 +600,48 @@ const Trip = (() => {
   }
   const car = () => ({ fuel: $('fuel').value, conso: +$('conso').value, tank: +$('tank').value, reserve: +$('reserve').value, level: +$('level').value / 100,
     dual: $('fuel').value === 'gplc' && $('dual').checked, fuel2: $('fuel2').value, conso2: +$('conso2').value, tank2: +$('tank2').value, level2: +$('level2').value / 100 });
+  const clock = (sec) => { const m = Math.round(sec / 300) * 5; return Math.floor(m / 60) % 24 + ' h ' + String(m % 60).padStart(2, '0') + (m >= 1440 ? ' (lendemain)' : ''); };
+  // Véhicules enregistrés dans ce navigateur. Les niveaux au départ changent à chaque trajet : ils n'en font pas partie.
+  const CAR = ['fuel', 'conso', 'tank', 'reserve', 'fuel2', 'conso2', 'tank2'];
+  let garage = { active: null, list: [] };
+  try { const g = JSON.parse(localStorage.getItem('trajet-vehicules')); if (g && Array.isArray(g.list)) garage = g; } catch (e) { log('véhicules illisibles', e); }
+  const specs = () => ({ ...Object.fromEntries(CAR.map((k) => [k, $(k).value])), dual: $('dual').checked });
+  const mine = () => garage.list.find((v) => v.id === garage.active);
+  const sameCar = (v) => v && v.name === ($('car-name').value.trim() || 'Ma voiture') && JSON.stringify(v.specs) === JSON.stringify(specs());
+  function useCar(v) { garage.active = v.id; CAR.forEach((k) => { if (v.specs[k] != null) $(k).value = v.specs[k]; }); $('dual').checked = !!v.specs.dual; $('car-name').value = v.name; }
+  function storeCars(text) {
+    try { localStorage.setItem('trajet-vehicules', JSON.stringify(garage)); } catch (e) { text = 'Ce navigateur refuse l’enregistrement (navigation privée ?).'; }
+    refresh(); $('car-h').textContent = text;
+  }
+  function saveCar(fresh) {
+    const bad = [...document.querySelectorAll('#d-car input')].find((i) => !i.checkValidity()); if (bad) return bad.reportValidity();
+    const v = { id: fresh || !mine() ? 'v' + Date.now() : garage.active, name: $('car-name').value.trim() || 'Ma voiture', specs: specs() };
+    garage.list = fresh || !mine() ? [...garage.list, v] : garage.list.map((x) => x.id === v.id ? v : x); useCar(v); storeCars('« ' + v.name + ' » est enregistré. Il sera repris à la prochaine ouverture.');
+  }
+  $('car-save').onclick = () => saveCar(false); $('car-new').onclick = () => saveCar(true);
+  $('car-del').onclick = () => { const v = mine(); if (!v) return; garage.list = garage.list.filter((x) => x !== v); if (garage.list[0]) useCar(garage.list[0]); else { garage.active = null; $('car-name').value = ''; } storeCars('« ' + v.name + ' » est supprimé.'); };
+  $('car').oninput = () => { const v = garage.list.find((x) => x.id === $('car').value); if (v) { useCar(v); storeCars(''); } };
+  if (mine()) useCar(mine());
+  // Résumé de chaque section repliée
+  function summaries(c) {
+    const d = $('day').value, v = mine(), num = (x) => String(x).replace('.', ',');
+    $('d-when-s').textContent = (d === inDays(0) ? 'Aujourd’hui' : d === inDays(1) ? 'Demain' : d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '') + ', ' + clock(hours() * 3600);
+    $('d-car-s').textContent = (v ? v.name + (sameCar(v) ? '' : ' (modifié)') : FUELS[c.fuel] + (c.dual ? ' + essence' : '')) + ', ' + num(c.conso) + (c.dual ? ' / ' + num(c.conso2) : '') + ' L/100' + (c.level < 1 ? ', ' + nf(c.level * 100) + ' %' : '');
+    const wants = [...ticked('meal').map((k) => MEALS[k].label), ...cats().map((k) => CATS[k]), $('free').value.trim()].filter(Boolean); $('d-stops-s').textContent = wants.join(', ') || 'Aucun';
+    $('d-llm-s').textContent = $('ai-url').value.trim() && $('ai-model').value.trim() ? $('ai-model').value.trim() : 'Non branché';
+    $('car').replaceChildren(...garage.list.map((x) => { const o = el('option', '', x.name); o.value = x.id; o.selected = x.id === garage.active; return o; })); $('cars').hidden = garage.list.length < 2;
+    $('car-new').hidden = !v || sameCar(v); $('car-del').hidden = !v; $('car-save').disabled = !!sameCar(v); $('car-save').textContent = sameCar(v) ? 'Enregistré' : v ? 'Enregistrer les changements' : 'Enregistrer'; $('car-h').textContent = sameCar(v) ? 'Pour en ajouter un autre, changez le nom et les valeurs.' : '';
+  }
+  // Un champ à corriger dans une section repliée : on l'ouvre
+  $('form').addEventListener('invalid', (e) => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true);
   const refresh = () => {
     const c = car(); $('level-o').textContent = $('level').value + ' %'; $('detour-o').textContent = $('detour').value + ' km';
 $('level2-o').textContent = $('level2').value + ' %';
     $('dual-box').hidden = c.fuel !== 'gplc'; $('dual-in').hidden = !c.dual; ['conso2', 'tank2'].forEach((k) => { $(k).disabled = !c.dual; });
     const km = (l, per) => l / per * 100, ok = c.conso > 0 && c.tank > 0 && (!c.dual || c.conso2 > 0 && c.tank2 > 0);
     $('range').textContent = !ok ? '' : c.dual ? 'Pleins faits, environ ' + nf(km(c.tank, c.conso)) + ' km au GPL et ' + nf(km(c.tank2, c.conso2)) + ' km à l’essence. Au départ, il reste ' + nf(km(c.tank * c.level, c.conso)) + ' km et ' + nf(km(c.tank2 * c.level2, c.conso2)) + ' km. La marge est gardée en essence.' : 'Un plein fait environ ' + nf(km(c.tank, c.conso)) + ' km. Au départ, il reste ' + nf(km(c.tank * c.level, c.conso)) + ' km.';
-    $('ask').hidden = !($('ai-url').value.trim() && $('ai-model').value.trim());
+    summaries(c);
+    $('ai').open = $('ai').open || !($('ai-url').value.trim() && $('ai-model').value.trim()); $('ask').hidden = !($('ai-url').value.trim() && $('ai-model').value.trim());
     try { localStorage.setItem('trajet', JSON.stringify({ ...Object.fromEntries(KEEP.map((k) => [k, $(k).value])), cats: cats(), meals: ticked('meal'), dual: $('dual').checked })); } catch (e) { /* stockage bloqué : sans conséquence */ }
   };
   $('form').addEventListener('input', refresh); refresh();
@@ -604,7 +666,9 @@ $('level2-o').textContent = $('level2').value + ' %';
   // Route, pleins et lieux à partir du formulaire. Les arrêts déjà choisis restent si le départ et l'arrivée n'ont pas changé.
   async function build(n, words) {
     say('Recherche des lieux…');
-    const a = await resolveFrom(), b = await resolveTo(), c = car(), want = cats(), meals = ticked('meal'), radius = +$('detour').value;
+    const a = await resolveFrom(), b = await resolveTo(), c = car();
+    try { if (a.label !== 'Ma position') localStorage.setItem('trajet-depart', JSON.stringify(a)); } catch (e) { /* stockage bloqué : sans conséquence */ }
+    const want = cats(), meals = ticked('meal'), radius = +$('detour').value;
     if (Trip.dist(a.at, b.at) < 0.5) throw new Error('Le départ et la destination sont au même endroit.');
     if (c.dual ? c.reserve * c.conso2 / 100 >= c.tank2 : c.reserve * c.conso / 100 >= c.tank) throw new Error('La marge gardée dépasse l’autonomie d’un plein. Baissez-la.');
     say('Calcul de la route et des prix…');
@@ -859,7 +923,8 @@ $('level2-o').textContent = $('level2').value + ' %';
     }
     if (best) { refs = best.plan; stops = best.all; done = best.r; sim = best.m; if (!best.ok) notes.push('Attention, la marge passe sous ' + nf(c.reserve) + ' km : au plus bas, il reste ' + nf(Math.max(0, best.m.min)) + (c.dual ? ' km d’essence.' : ' km d’autonomie.')); }
     sim = sim || replay(stops, done.legs);
-    const tips = [advice.text && advice.text + (trip.cold.typed ? '' : ' (Prévision Open-Meteo, mini de la semaine sur place ou en route.)'), last != null && best ? 'Dernier plein de ' + FUELS[c.fuel] + ' placé dans les 100 derniers km.' : '', trip.cold.t == null ? (trip.cold.failed ? 'La météo ne répond pas' : 'Pas de prévision de température pour cette date') + ' : indiquez le froid attendu pour adapter les pleins.' : ''].filter(Boolean);
+    const chill = advice.text && advice.text + (trip.cold.typed ? '' : ' (Prévision Open-Meteo, mini de la semaine sur place ou en route.)'); if (advice.near) notes.push(chill);
+    const tips = [!advice.near && chill, last != null && best ? 'Dernier plein de ' + FUELS[c.fuel] + ' placé dans les 100 derniers km.' : '', trip.cold.t == null ? (trip.cold.failed ? 'La météo ne répond pas' : 'Pas de prévision de température pour cette date') + ' : indiquez le froid attendu pour adapter les pleins.' : ''].filter(Boolean);
     if (sim.dual) {
       const c1 = refs.ref1 * c.conso, c2 = refs.ref2 * c.conso2, cheap = c1 <= c2;
       if (c1 && c2) tips.unshift((sim.petrolKm < 1 ? 'Tout le trajet se fait au GPL.' : nf(sim.gasKm) + ' km au GPL et ' + nf(sim.petrolKm) + ' km à l’essence.') + ' Aux meilleurs prix de la route, 100 km coûtent ' + nf(c1, 2) + ' € au GPL et ' + nf(c2, 2) + ' € à l’essence : ' + (cheap ? (sim.petrolKm < 1 ? 'le GPL est moins cher.' : 'l’essence ne sert que là où le GPL manque.') : 'l’essence revient moins cher ici.'));
@@ -885,7 +950,6 @@ $('level2-o').textContent = $('level2').value + ' %';
   // ---------- Affichage ----------
   const PAUSE = { fuel: 600, poi: 2700, resto: 3600 };
   const pause = (s) => s.type === 'fuel' ? PAUSE.fuel : s.resto ? PAUSE.resto : PAUSE.poi;
-  const clock = (sec) => { const m = Math.round(sec / 300) * 5; return Math.floor(m / 60) % 24 + ' h ' + String(m % 60).padStart(2, '0') + (m >= 1440 ? ' (lendemain)' : ''); };
   // Heure de passage à un kilomètre du trajet direct, pauses et détours déjà prévus compris
   // Pour un repas, sa propre pause ne compte pas : la liste reste la même une fois le restaurant choisi
   function passAt(km, meal) {
@@ -893,6 +957,9 @@ $('level2-o').textContent = $('level2').value + ' %';
     for (const x of trip.anchors) if (x.km <= km) { if (x.km >= a.km) a = x; if (meal && x.meal === meal) own = PAUSE.resto; }
     return a.leave - own + Trip.secAt(trip.ln, km) - Trip.secAt(trip.ln, a.km);
   }
+  // Un lien Waze n'accepte qu'une destination, sans étapes : un lien par arrêt
+  const waze = (p) => 'https://www.waze.com/ul?ll=' + p.at[1].toFixed(5) + '%2C' + p.at[0].toFixed(5) + '&navigate=yes';
+  const goTo = (p) => { const d = el('div', 'nav'), z = link(waze(p), 'Waze'), a = link(plans(p), 'Plans'); z.setAttribute('aria-label', 'Aller à ' + (p.name || p.label) + ' avec Waze'); a.setAttribute('aria-label', 'Aller à ' + (p.name || p.label) + ' avec Plans'); d.append(z, a); return d; };
   const plans = (p) => 'https://maps.apple.com/?daddr=' + p.at[1].toFixed(5) + ',' + p.at[0].toFixed(5) + '&dirflg=d';
   const names = (st) => st.buys.map((b) => FUELS[b.fuel]).join(' et ');
   function render(stops, r, sim, notes, fuelOk, tips) {
@@ -902,8 +969,9 @@ $('level2-o').textContent = $('level2').value + ' %';
     $('s-eur').textContent = fuels.length ? nf(sim.paid, 2) + ' €' : '0 €';
     const more = r.km - trip.km;
     const info = [fuelOk ? (fuels.length ? nf(sim.bought) + ' L à acheter en ' + fuels.length + (fuels.length > 1 ? ' pleins' : ' plein') + ', pour ' + nf(sim.used) + ' L consommés.' : 'Pas besoin de plein : il restera ' + nf(sim.steps[sim.steps.length - 1].rangeIn) + ' km d’autonomie à l’arrivée.') : '', stops.length && more > 1 ? 'Les arrêts ajoutent ' + nf(more) + ' km et ' + dur(Math.max(0, r.sec - trip.base.sec)) + ' de conduite.' : ''].filter(Boolean).join(' ');
-    $('notes').replaceChildren(...notes.map((t) => el('p', 'warn', t)), el('p', 'hint', info), ...tips.map((t) => el('p', 'hint', t)), ...(stops.length ? [el('p', 'hint', 'Heures estimées hors bouchons, avec 10 min par plein, 45 min par visite et 1 h par repas.')] : []));
-    const li = (cls, title, sub, p, mine) => { const x = el('li', cls); x.append(el('b', '', title)); sub.filter(Boolean).forEach((t) => x.append(el('small', '', t))); if (p) x.append(link(plans(p), 'Ouvrir dans Plans')); if (mine) { const b = el('button', 'link', 'Retirer'); b.type = 'button'; b.style.marginLeft = '18px'; b.setAttribute('aria-label', 'Retirer ' + p.name); b.onclick = () => toggle(p); x.append(b); } return x; };
+    $('notes').replaceChildren(...notes.map((t) => el('p', 'warn', t)), el('p', 'hint', info));
+    $('tips').replaceChildren(...tips.map((t) => el('p', 'hint', t)), ...(stops.length ? [el('p', 'hint', 'Heures estimées hors bouchons, avec 10 min par plein, 45 min par visite et 1 h par repas.')] : []));
+    const li = (cls, title, sub, p, mine) => { const x = el('li', cls); x.append(el('b', '', title)); sub.filter(Boolean).forEach((t) => x.append(el('small', '', t))); const go = p && goTo(p); if (go) x.append(go); if (mine) { const b = el('button', 'link', 'Retirer'); b.type = 'button'; b.setAttribute('aria-label', 'Retirer ' + p.name); b.onclick = () => toggle(p); go.append(b); } return x; };
     let sec = trip.start; trip.anchors = [];
     const sum = { distance_km: Math.round(r.km), conduite: dur(r.sec), depart: clock(trip.start), date: $('day').value, etapes: [], alertes: notes, conseils: tips };
     const left = (st) => sim.dual ? nf(Math.max(0, st.range1)) + ' km au GPL et ' + nf(Math.max(0, st.range2)) + ' km à l’essence' : nf(Math.max(0, st.rangeIn)) + ' km d’autonomie';
@@ -915,16 +983,17 @@ $('level2-o').textContent = $('level2').value + ' %';
       return s.type === 'fuel'
         ? li('fuel', 'Plein de ' + names(st) + ' à ' + s.name, [when, ...st.buys.map((b) => (st.buys.length > 1 ? FUELS[b.fuel] + ' : ' : '') + nf(b.price, 3) + ' €/L, ' + nf(b.litres, 1) + ' L, ' + nf(b.euros, 2) + ' €'), 'Il restait ' + left(st) + '.', s.addr + (s.motorway ? ' (autoroute)' : '')], s)
         : li('poi', s.name, [s.kind + ', ' + when, open], s, true);
-    }), li('', trip.b.label, ['Arrivée vers ' + clock(sec + r.secs[r.secs.length - 1]) + (fuelOk ? ', il reste ' + left(sim.steps[sim.steps.length - 1]) : '')]));
+    }), li('', trip.b.label, ['Arrivée vers ' + clock(sec + r.secs[r.secs.length - 1]) + (fuelOk ? ', il reste ' + left(sim.steps[sim.steps.length - 1]) : '')], trip.b));
     sum.arrivee = clock(sec + r.secs[r.secs.length - 1]); sum.carburant_euros = +sim.paid.toFixed(2); trip.summary = sum;
     const ll = (p) => p.at[1].toFixed(5) + ',' + p.at[0].toFixed(5);
     const apple = 'https://maps.apple.com/directions?' + new URLSearchParams([['source', ll(trip.a)], ['destination', ll(trip.b)], ...stops.map((s) => ['waypoint', ll(s)]), ['mode', 'driving']]);
     const google = 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, origin: ll(trip.a), destination: ll(trip.b), travelmode: 'driving', ...(stops.length ? { waypoints: stops.slice(0, 9).map(ll).join('|') } : {}) });
-    $('nav').replaceChildren(link(apple, 'Tout le trajet dans Plans'), link(google, 'Dans Google Maps' + (stops.length > 9 ? ' (9 premiers arrêts)' : '')));
+    $('nav').replaceChildren(link(apple, 'Tout le trajet dans Plans'), link(google, 'Dans Google Maps' + (stops.length > 9 ? ' (9 premiers arrêts)' : '')), el('p', 'hint', 'Waze ne prend qu’une destination à la fois : lancez chaque étape depuis sa ligne.'));
     routeGeo = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.coords } }; drawRoute();
     stopMarks.forEach((m) => m.remove());
-    const tag = (text, c, p, name) => { const b = el('button', 'mk', text); b.type = 'button'; b.style.setProperty('--c', c); const pop = el('div'); pop.append(el('b', '', name), ...(p ? [link(plans(p), 'Ouvrir dans Plans')] : [])); return marker(b, (p || {}).at, pop); };
+    const tag = (text, c, p, name) => { const b = el('button', 'mk', text); b.type = 'button'; b.style.setProperty('--c', c); const pop = el('div'); pop.append(el('b', '', name), ...(p ? [goTo(p)] : [])); return marker(b, (p || {}).at, pop); };
     stopMarks = [tag('Départ', '#10201b', trip.a, trip.a.label), ...stops.flatMap((s, i) => s.type === 'fuel' ? [tag(nf(sim.steps[i].buys[0].price, 3) + ' €', '#0b6e4f', s, 'Plein de ' + names(sim.steps[i]) + ' à ' + s.name)] : []), tag('Arrivée', '#10201b', trip.b, trip.b.label)];
+    document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact')?.classList.remove('maplibregl-compact-show'); // les sources restent derrière le « i »
     const box = new maplibregl.LngLatBounds(); r.coords.forEach((c) => box.extend(c)); renderPois(); map.fitBounds(box, { padding: innerWidth < 860 ? { top: 50, bottom: 75, left: 50, right: 50 } : 60, duration: 600 });
   }
 
@@ -933,6 +1002,7 @@ $('level2-o').textContent = $('level2').value + ' %';
     trip.stations.forEach((s) => { const d = depOf(s.cp); if (!SPEC[d]) return; const p = Trip.project(s.at, trip.ln, 5); if (p && (!seen.has(d) || p.km < seen.get(d))) seen.set(d, p.km); });
     const l = [...seen].sort((a, b) => a[1] - b[1]);
     $('spec').hidden = !l.length || !cats().includes('gout');
+    $('spec-s').textContent = l.length + (l.length > 1 ? ' départements' : ' département');
     $('spec-l').replaceChildren(...l.map(([d]) => { const li = el('li'), div = el('div'); div.append(el('b', '', DEPN[d]), el('small', '', SPEC[d])); li.append(div); return li; }));
   }
 
@@ -943,6 +1013,7 @@ $('level2-o').textContent = $('level2').value + ' %';
     if (fresh) limit = 12;
     const { pois, chosen } = trip, open = [], on = (p) => chosen.some((x) => x.id === p.id);
     $('pois').hidden = !pois.length && !fresh && !(cats().length || (trip.words || []).length) || !trip.words;
+    $('pois-s').textContent = pois.length ? pois.length + (pois.length > 1 ? ' lieux' : ' lieu') : 'Rien trouvé';
     $('pois-h').textContent = pois.length ? (pois.length === 120 ? 'Les 120 lieux les plus fiables en route' : pois.length + (pois.length > 1 ? ' lieux trouvés' : ' lieu trouvé')) + '. Ajoutez ce qui vous tente, le trajet se retrace avec les pleins.' : 'Rien trouvé' + ((trip.words || []).length ? ' pour « ' + trip.words.join(' », « ') + ' »' : ' avec ces critères') + '. Élargissez la distance à la route ou changez de curiosité.';
     const button = (p) => { const b = el('button', 'add', on(p) ? 'Retirer' : 'Ajouter'); b.type = 'button'; b.setAttribute('aria-pressed', on(p)); b.setAttribute('aria-label', (on(p) ? 'Retirer ' : 'Ajouter ') + p.name); b.onclick = () => toggle(p); return b; };
     const text = (p) => { const d = el('div'); d.append(el('b', '', p.name), el('small', '', p.kind + ', ' + (p.resto ? 'vers ' + clock(passAt(p.km, p.meal)) + ', ' : '') + 'km ' + nf(p.km) + ', à ' + nf(p.off, 1) + ' km de la route')); if (p.resto) d.append(el('small', 'oh ' + openAt(p, passAt(p.km, p.meal)).state, cap(openAt(p, passAt(p.km, p.meal)).text))); if (p.url) d.append(link(p.url, /wikidata\.org/.test(p.url) ? 'Fiche Wikidata' : 'Site web')); return d; };
@@ -960,6 +1031,7 @@ $('level2-o').textContent = $('level2').value + ' %';
       if (picks.length) { const ul = el('ul', 'list'); ul.append(...picks.map((p) => { const li = el('li'); li.append(text(p), button(p)); return li; })); return [title, el('p', 'hint', 'Là où vous passez entre ' + clock(w.from * 3600) + ' et ' + clock(w.to * 3600) + ', ouverts d’abord.' + (shut ? ' ' + shut + (shut > 1 ? ' restaurants fermés à cette heure sont masqués.' : ' restaurant fermé à cette heure est masqué.') : '')), ul]; }
       return [title, el('p', 'hint', trip.start > w.to * 3600 ? 'Vous partez après ' + m.le + '.' : end < w.from * 3600 ? 'Vous arrivez vers ' + clock(end) + ', avant ' + m.le + '.' : 'Aucun restaurant trouvé à moins de ' + trip.radius + ' km de la route à cette heure-là. Élargissez la distance.')];
     }));
+    $('eat-s').textContent = open.length ? open.length + (open.length > 1 ? ' restaurants' : ' restaurant') : 'Rien à cette heure';
     poiMarks.forEach((m) => m.remove()); poiMarks = new Map();
     new Map([...chosen, ...trip.found, ...open, ...shown].map((p) => [p.id, p])).forEach((p) => { const d = el('button', 'dot' + (on(p) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', p.name); const pop = text(p); pop.append(button(p)); poiMarks.set(p.id, marker(d, p.at, pop)); });
   }
