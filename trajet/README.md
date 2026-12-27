@@ -18,10 +18,19 @@ En local, passer par `python3 -m http.server` : ouvert en double-clic, le fichie
 
 ## Utilisation
 
-Une destination suffit : le dernier départ et le dernier véhicule sont repris. Les autres réglages sont dans des sections repliées, résumées sur leur ligne.
+Trois écrans, chacun avec son adresse, pour que le bouton Retour fonctionne :
 
-- **Véhicules** : nom, énergies, consos, pleins, recharge, marge et app de navigation, enregistrés dans le navigateur (`localStorage`), donc propres à chaque appareil et à chaque adresse du site.
-- **Navigation** : Google Maps et Plans prennent tout le trajet. Le lien Waze n'accepte qu'une destination, sans étapes : la page le signale au moment du choix.
+- **Accueil** : choisir une destination dans la liste trace le trajet. Le départ, la voiture et les destinations récentes sont repris.
+- **Trajet** (`#trajet`) : heure d'arrivée, feuille de route, arrêts à ajouter, et le bouton de départ toujours visible. Changer l'heure, la voiture ou les niveaux retrace tout seul. Cocher une envie cherche sans retracer.
+- **Demander** (`#demander`) : le LLM local.
+
+Deux fiches pour la voiture : ce qui ne change pas (énergies, consos, pleins, recharge, marge, navigation) et ce qui dépend du trajet (niveaux au départ, froid).
+
+Tout reste dans le navigateur (`localStorage`), donc propre à chaque appareil et à chaque adresse du site : voitures, réglages, destinations récentes et dernier trajet. Ce dernier se rouvre au rechargement, sans réseau pour la feuille de route.
+
+**Waze** : son lien n'accepte qu'une destination, sans étapes. Le bouton de départ avance donc d'un arrêt à chaque lancement. Google Maps et Plans prennent tout le trajet.
+
+La police est Overpass (`overpass.woff2`, licence SIL OFL 1.1, © The Overpass Project Authors).
 
 ## Carburants
 
@@ -33,13 +42,13 @@ Une destination suffit : le dernier départ et le dernier véhicule sont repris.
 
 ## Brancher un LLM local
 
-Dans la page, « Demander à mon LLM », puis « Réglages » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
+Dans la page, « Demander », puis « Brancher mon LLM » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
 
 Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants`, `chercher_lieux`, `chercher_stations`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
 
 Le modèle doit savoir appeler des outils, avec un contexte d'au moins 16 000 tokens (réglage « Context Length » au chargement du modèle dans LM Studio).
 
-Le plus simple est de servir le LLM à la même adresse que le site, par exemple sous `/llm/` : on met alors `/llm/v1` dans « Réglages », sans réglage CORS ni souci de HTTP/HTTPS. Le proxy doit retirer le préfixe `/llm` et accepter des réponses lentes (jusqu'à 3 minutes).
+Le plus simple est de servir le LLM à la même adresse que le site, par exemple sous `/llm/` : on met alors `/llm/v1` dans « Brancher mon LLM », sans réglage CORS ni souci de HTTP/HTTPS. Le proxy doit retirer le préfixe `/llm` et accepter des réponses lentes (jusqu'à 3 minutes).
 
 Si le LLM est à une autre adresse :
 

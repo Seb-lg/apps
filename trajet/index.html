@@ -3,188 +3,296 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mon trajet : pleins et arrêts</title>
-<meta name="description" content="Un départ, une destination, votre conso : le trajet avec les pleins au bon endroit et les curiosités qui valent le détour.">
+<title>Mon trajet</title>
+<meta name="description" content="Votre route, avec les pleins au bon endroit et les arrêts qui valent le détour.">
+<meta name="theme-color" content="#0a4a9e">
+<link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <style>
-:root{color-scheme:light;--ink:#10201b;--muted:#46554f;--brand:#0b6e4f;--soft:#eef3f0;--best:#1e3a8a;--poi:#9a3412;--line:#d3dbd7;--err:#a11c1c}
+/* Les codes de la route : panneau bleu d'autoroute pour la destination et les services, marron touristique
+   pour les curiosités, jaune de chantier pour les alertes. Overpass descend de l'alphabet des panneaux. */
+@font-face{font-family:Overpass;src:url(overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--ink:#13181f;--muted:#55606d;--blue:#0a4a9e;--blue-d:#083c82;--soft:#eef3fa;--brown:#7a3f17;--brown-s:#f7efe8;--yellow:#ffd21f;--line:#dadfe5;--field:#7d8894;--err:#b3161b;--map:30svh}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff}
-#map{height:38vh;min-height:220px;background:#e9eeeb;position:sticky;top:0;z-index:3}
-#result{scroll-margin-top:max(38vh,220px)}
-#panel{position:relative;z-index:1;background:#fff;padding:20px 20px calc(32px + env(safe-area-inset-bottom))}
-@media(min-width:860px){
-  body{display:grid;grid-template-columns:420px 1fr;height:100vh;overflow:hidden}
-  #panel{order:-1;overflow-y:auto;border-right:1px solid var(--line)}
-  #map{height:100vh;position:relative}
-  #result{scroll-margin-top:0}
+body{margin:0;font:400 17px/1.4 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#e9ecea}
+body[data-view=trip]{--map:40svh}body[data-view=chat]{--map:16svh}
+#map{position:fixed;inset:0 0 auto;height:calc(var(--map) + 20px);background:#e9ecea}
+.maplibregl-ctrl-bottom-right{bottom:20px}
+#panel{position:relative;z-index:2;margin-top:var(--map);min-height:calc(100svh - var(--map));background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -3px 18px rgba(19,24,31,.16)}
+.view{padding:20px 20px calc(28px + env(safe-area-inset-bottom))}
+@media(min-width:900px){
+  #map{inset:0;height:100%}.maplibregl-ctrl-bottom-right{bottom:0}
+  #panel{position:fixed;top:16px;left:16px;width:432px;margin:0;min-height:0;max-height:calc(100vh - 32px);overflow-y:auto;border-radius:18px;box-shadow:0 6px 30px rgba(19,24,31,.22)}
+  body[data-view=plan] #panel{min-height:min(560px,calc(100vh - 32px))}
 }
-h1{font-size:24px;line-height:1.2;margin:0 0 16px}
-h2{font-size:18px;margin:28px 0 8px}
-p{margin:0 0 8px}
-.hint{font-size:14px;color:var(--muted)}
-fieldset{border:0;padding:0;margin:20px 0 0}
-legend,.lab{display:block;font-size:14px;font-weight:600;color:var(--muted);padding:0;margin-bottom:6px}
-input,select,button{font:inherit;color:inherit}
-input[type=text],input[type=number],input[type=time],input[type=date],select{width:100%;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--brand)}
-:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.place{position:relative;margin-bottom:12px}
-.place ul{position:absolute;z-index:5;left:0;right:0;top:100%;list-style:none;margin:4px 0 0;padding:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(16,32,27,.18)}
-.place li{padding:10px;border-radius:7px;cursor:pointer}
-.place li small{display:block;color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1{font-size:30px;font-weight:800;line-height:1.1;outline:0}
+h2{font-size:22px;font-weight:800;line-height:1.2;outline:0}
+h3{font-size:17px;font-weight:700}
+.hint{font-size:15px;color:var(--muted)}
+.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label,.lab{display:block;font-size:15px;font-weight:600;color:var(--muted);margin-bottom:6px}
+input:not([type=range],[type=checkbox]),select,textarea{width:100%;height:48px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:#fff;font-size:17px}
+textarea{height:auto;padding:12px;resize:vertical;line-height:1.4}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--blue)}
+.go,.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:8px 18px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:700;font-size:18px;text-align:center;text-decoration:none}
+.go:hover,.btn:hover{background:var(--blue-d)}.go:disabled{opacity:.75}
+.btn{width:auto;min-height:46px;font-size:17px}
+.link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font-weight:600;font-size:16px;text-decoration:none}
+.link:hover{text-decoration:underline;text-underline-offset:3px}.link .i{width:20px;height:20px}
+.link.del{color:var(--err)}
+.icon{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--soft);color:var(--blue)}
+.icon:hover{background:#dfe9f6}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:16px}.top h1{flex:1}
+.top p{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--soft);color:var(--blue);font-weight:600;font-size:16px}.pill:hover{background:#dfe9f6}.pill .i{width:20px;height:20px}
+
+/* Départ et destination */
+.ends{position:relative;border:1px solid var(--field);border-radius:14px}
+.place{position:relative;display:flex;align-items:center;padding:0 60px 0 48px}
+.place+.place{border-top:1px solid var(--line)}
+.place::before{content:"";position:absolute;left:19px;top:50%;width:12px;height:12px;margin-top:-6px;border:3px solid var(--blue);border-radius:50%;z-index:1;background:#fff}
+#p-to::before{border-radius:3px;background:var(--blue)}
+.ends::before{content:"";position:absolute;left:24px;top:36px;bottom:36px;width:2px;background:var(--line)}
+.place label{position:absolute;left:48px;top:9px;margin:0;font-size:13px;pointer-events:none}
+.place input{height:62px!important;padding:20px 0 0!important;border:0!important;background:none!important;font-weight:600;font-size:18px!important;text-overflow:ellipsis}
+.place input:focus-visible{outline:0}.ends:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.place input::placeholder{color:#77828e;font-weight:400}
+.place>.icon,.ends>.icon{position:absolute;right:9px;background:none}.place>.icon:hover,.ends>.icon:hover{background:var(--soft)}
+.place ul{position:absolute;z-index:5;left:-1px;right:-1px;top:calc(100% + 6px);max-height:300px;overflow-y:auto;list-style:none;margin:0;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(19,24,31,.22)}
+.place li{padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:600}.place li small{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .place li[aria-selected=true],.place li:hover{background:var(--soft)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.two>div{margin-bottom:12px;display:flex;flex-direction:column;justify-content:flex-end}
-.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}.check input{width:20px;height:20px;margin:0;accent-color:var(--brand)}
-.link{border:0;background:none;padding:6px 0;color:var(--brand);font-weight:600;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips label{position:relative;cursor:pointer}
-.chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.chips span{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:10px;font-size:15px}
-.chips input:checked+span{background:var(--poi);border-color:var(--poi);color:#fff}
-.chips input:focus-visible+span{outline:3px solid var(--brand);outline-offset:2px}
-textarea{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical}
-#ask{margin-bottom:16px}#ask .go{margin-top:0}
-.ask-b{display:flex;gap:8px;margin-top:8px}.stop{flex:none;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:600;cursor:pointer}
-#trace{list-style:none;margin:16px 0 0;padding:0;font-size:14px;color:var(--muted)}
-#trace li{padding:6px 0 6px 24px;position:relative}
-#trace li::before{content:"";position:absolute;left:2px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--brand)}
-#trace li.run::before{background:none;border:2px solid var(--brand);border-top-color:transparent;animation:turn .8s linear infinite}
-#trace li.bad::before{background:var(--err)}
-#trace li span{display:block;color:var(--ink)}
-@keyframes turn{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){#trace li.run::before{animation:none}}
-#answer{white-space:pre-line;margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft)}
-details{margin-top:12px}summary{font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
-.sec{margin:0;border-bottom:1px solid var(--line)}
-#d-when{border-top:1px solid var(--line)}
-.sec>summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;list-style:none;font-size:16px;color:var(--ink)}
-.sec>summary::-webkit-details-marker{display:none}
-.sec>summary span{flex:none}
-.sec>summary small{flex:1;font-size:14px;font-weight:400;color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sec>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px auto;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.sec[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
-.sec>.in{padding:4px 0 16px}
-#result{margin-bottom:20px}#d-llm{margin-top:8px;border-top:1px solid var(--line)}
-#cars{margin-bottom:16px}
-.save{margin-top:8px;padding:14px;border-radius:10px;background:var(--soft)}.save-b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
-dialog{width:min(400px,calc(100vw - 32px));padding:20px;border:0;border-radius:14px;color:var(--ink);box-shadow:0 12px 40px rgba(16,32,27,.35)}dialog::backdrop{background:rgba(16,32,27,.5)}dialog h2{margin:0 0 8px}dialog form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:16px}
-.btn{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-weight:600;cursor:pointer}.btn:disabled{opacity:.55;cursor:default}
-#car-h{margin:6px 0 0}#car-h:empty{display:none}
-.go{width:100%;height:52px;margin-top:20px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}
-.go:hover{background:#095a41}.go:disabled{opacity:.6;cursor:progress}
-#status{margin-top:12px;min-height:22px;font-size:14px;color:var(--muted)}
-#status.err{color:var(--err);font-weight:600}
-.warn{border:1px solid #d9a441;background:#fff8e8;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
-.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
-.sum dt{font-size:13px;color:var(--muted)}.sum dd{margin:0;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.steps{list-style:none;margin:0;padding:0}
-.steps li{position:relative;padding:0 0 18px 34px}
-.steps li::before{content:"";position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--c,var(--ink))}
-.steps li:not(:last-child)::after{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--line)}
-.steps .fuel{--c:var(--brand)}.steps .poi{--c:var(--poi)}
-.steps b,.steps small{display:block}.steps small{font-size:14px;color:var(--muted)}
-.steps a,.list a{color:var(--brand)}
-.nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:4px}.nav a{padding:6px 0;font-weight:600;color:var(--brand)}.steps .link{font-size:16px}
+.picks{display:grid;grid-template-columns:3fr 5fr;gap:10px;margin:12px 0}
+.pick{display:flex;align-items:center;gap:9px;min-height:62px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}
+.pick:hover{border-color:var(--blue)}.pick .i{color:var(--blue)}
+.pick span{flex:1;line-height:1.25}.pick b,.pick small{display:block}.pick b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick b{font-weight:700;font-size:16px}.pick small{font-size:14px;color:var(--muted)}
+.pick.todo{border-color:#caa100;background:#fff8da}
+.rows{list-style:none;margin:20px 0 0;padding:0}
+.rows button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 4px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.rows button:hover b{color:var(--blue)}.rows .i{color:var(--muted)}
+.rows b,.rows small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rows span{flex:1}.rows b{font-weight:600}.rows small{font-size:14px;color:var(--muted)}
+
+/* Trajet */
+.sign{padding:4px;border-radius:14px;background:var(--blue);color:#fff}
+.sign>div{padding:14px 16px 12px;border:2px solid #fff;border-radius:11px}
+.sign .d{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.sign h1{overflow-wrap:anywhere}.sign .d span{flex:none;font-size:24px;font-weight:700;white-space:nowrap}
+.sign dl{display:grid;grid-template-columns:auto 1fr auto;gap:0 20px;margin:12px 0 0}
+.sign dt{font-size:14px;opacity:.88}.sign dd{margin:0;font-size:19px;font-weight:700;white-space:nowrap}
+.warn{display:flex;gap:10px;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--yellow);font-size:16px}
+.fold{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;font-weight:600;cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";width:9px;height:9px;margin:-5px 5px 0 0;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(-135deg);margin-top:5px}
+.fold p{margin-bottom:12px;font-size:16px}
+.steps{list-style:none;margin:20px 0 16px;padding:0}
+.steps>li{display:grid;grid-template-columns:60px 36px 1fr;column-gap:12px;position:relative;padding-bottom:10px}
+.steps>li:not(:last-child)::before{content:"";position:absolute;left:88px;top:36px;bottom:0;width:4px;background:#c9d4e2}
+.steps time{padding-top:6px;font-weight:700;font-size:17px;line-height:1.3;white-space:nowrap}.steps time small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.sg{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--blue);color:#fff}.sg .i{width:23px;height:23px}
+.poi .sg{background:var(--brown)}.end .sg{background:var(--ink)}
+.steps .t{display:block;padding:6px 0 0;border:0;background:none;text-align:left;font-weight:700;font-size:18px;line-height:1.3}
+button.t:hover{color:var(--blue)}
+.steps p{font-size:16px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.det{font-size:15px;color:var(--muted)}.det summary{min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;color:var(--blue);cursor:pointer;list-style:none}.det summary::-webkit-details-marker{display:none}.det[open]{flex-basis:100%;order:9}
+.det small{display:block;font-size:15px}
+.leg{margin:6px 0 12px!important;font-size:15px!important}
+.done{opacity:.68}.done .sg{background:var(--muted)}
+.busy .steps,.busy .sign{opacity:.55}
+.add-h{margin:28px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips>div{display:contents}
+.chips label{position:relative;margin:0;cursor:pointer}.chips input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.chips span,.chip{display:flex;align-items:center;min-height:44px;padding:4px 15px;border:1px solid var(--field);border-radius:22px;background:#fff;font-size:16px;font-weight:600;color:var(--ink)}
+.chips input:checked+span,.chip[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+#cats input:checked+span{border-color:var(--brown);background:var(--brown)}
+.chips input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+.find{display:flex;gap:8px;margin-top:12px}.find .btn{flex:none}
+.found{margin-top:24px}.found .hint{margin:4px 0 4px}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
-.oh.open{color:var(--brand)!important;font-weight:600}.oh.closed{color:var(--err)!important}
-.list b,.list small{display:block}.list small{font-size:14px;color:var(--muted)}
-.add{flex:none;height:40px;padding:0 12px;border:1px solid var(--poi);border-radius:10px;background:#fff;color:var(--poi);font-weight:600;font-size:14px;cursor:pointer}
-.add[aria-pressed=true]{background:var(--poi);color:#fff}
-.mk{border:2px solid #fff;border-radius:8px;padding:3px 7px;font:700 13px/16px Inter,system-ui,sans-serif;color:#fff;background:var(--c,var(--ink));box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;white-space:nowrap}
-.dot{width:20px;height:20px;padding:0;border:3px solid var(--poi);border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:pointer}
-.dot.on{background:var(--poi);border-color:#fff}
-.maplibregl-popup-content{font:14px/1.4 Inter,system-ui,sans-serif;padding:12px 28px 12px 12px}
-.maplibregl-popup-content b,.maplibregl-popup-content small{display:block}
+.list li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.nm,.list b{display:block;padding:0;border:0;background:none;text-align:left;font-weight:700;font-size:17px}.nm:hover{color:var(--blue)}
+.list small,.maplibregl-popup-content small{display:block;font-size:15px;color:var(--muted)}
+.list a,.maplibregl-popup-content a{color:var(--blue);font-weight:600}
+.oh.open{color:#0d6b35!important;font-weight:600}.oh.closed{color:var(--err)!important}
+.add{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--blue);border-radius:10px;background:#fff;color:var(--blue);font-weight:600;font-size:16px}.add:hover{background:var(--soft)}
+.add[aria-pressed=true]{background:var(--blue);color:#fff}
+.foot{position:sticky;bottom:0;z-index:3;margin:24px -20px calc(-28px - env(safe-area-inset-bottom));padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.foot p{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px;margin-bottom:8px;font-size:15px;color:var(--muted)}.foot .link{min-height:32px;font-size:15px}
+
+/* Carte */
+.mk{border:2px solid #fff;border-radius:7px;padding:4px 8px 2px;font:700 15px/18px Overpass,system-ui,sans-serif;color:#fff;background:var(--c,var(--ink));box-shadow:0 1px 5px rgba(0,0,0,.4);white-space:nowrap}
+.dot{width:20px;height:20px;padding:0;border:4px solid var(--brown);border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.dot.eat{border-color:var(--blue)}.dot.on{width:24px;height:24px;border-color:#fff;background:var(--brown)}.dot.eat.on{background:var(--blue)}
+.maplibregl-popup{max-width:270px!important}
+.maplibregl-popup-content{padding:14px 34px 14px 14px;border-radius:12px;font:16px/1.4 Overpass,system-ui,sans-serif}.maplibregl-popup-content b{display:block}
+.maplibregl-popup-close-button{width:32px;height:32px;font-size:22px}
 .maplibregl-popup-content .add{margin-top:8px}
+#status{position:fixed;z-index:20;top:12px;left:12px;right:60px;display:flex;align-items:center;gap:10px;width:fit-content;padding:11px 16px;border-radius:12px;background:var(--ink);color:#fff;font-size:16px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+#status:empty{display:none}#status.err{background:var(--err)}
+#status:not(.err)::before,.go:disabled::before{content:"";flex:none;width:16px;height:16px;border:3px solid currentColor;border-top-color:transparent;border-radius:50%;animation:turn .8s linear infinite}
+@media(min-width:900px){#status{left:464px;right:70px;top:16px}}
+@keyframes turn{to{transform:rotate(1turn)}}
+
+/* Volets */
+dialog{width:100%;max-width:none;max-height:92dvh;margin:auto 0 0;padding:0;border:0;border-radius:20px 20px 0 0;color:var(--ink);background:#fff;overflow-y:auto}
+dialog::backdrop{background:rgba(19,24,31,.5)}
+dialog>form,dialog>div{padding:22px 20px calc(20px + env(safe-area-inset-bottom))}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+@media(min-width:900px){
+  dialog{width:432px;max-height:calc(100vh - 32px);margin:16px auto auto 16px;border-radius:18px}dialog::backdrop{background:rgba(19,24,31,.35)}
+}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-top:14px}.two>div{display:flex;flex-direction:column;justify-content:flex-end}.wide{grid-column:1/-1}
+.grp{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.cars{list-style:none;margin:0;padding:0}
+.cars li{display:flex;align-items:center;gap:6px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding-right:8px}.cars li.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--soft)}
+.cars .ch{flex:1;display:flex;align-items:center;gap:12px;min-height:62px;padding:8px 12px;border:0;background:none;text-align:left}.cars .ch::before{content:"";flex:none;width:20px;height:20px;border:2px solid var(--field);border-radius:50%;background:#fff}.cars .on .ch::before{border:6px solid var(--blue)}
+.cars b,.cars small{display:block}.cars small{font-size:15px;color:var(--muted)}
+.lvl{margin-top:14px}.lvl label{display:flex;justify-content:space-between;gap:12px;margin:0;color:var(--ink);font-size:16px}.lvl output{font-weight:700}
+.end-b{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:20px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.end-b .btn{flex:1 1 180px}
+
+/* LLM */
+.ask-b{display:flex;gap:8px;margin-top:10px}.stop{flex:none;min-height:54px;padding:0 18px;border:1px solid var(--field);border-radius:12px;background:#fff;font-weight:600}
+.ex{margin-top:12px}
+#trace{list-style:none;margin:18px 0 0;padding:0;font-size:16px;color:var(--muted)}
+#trace li{padding:6px 0 6px 24px;position:relative}
+#trace li::before{content:"";position:absolute;left:2px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--blue)}
+#trace li.run::before{background:none;border:2px solid var(--blue);border-top-color:transparent;animation:turn .8s linear infinite}
+#trace li.bad::before{background:var(--err)}#trace li span{display:block;color:var(--ink)}
+#answer{white-space:pre-line;margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--soft)}
+#ai{margin-top:20px}#ai .hint{margin-bottom:14px}#ai label{margin-top:12px}
+@media(prefers-reduced-motion:reduce){*,::before{animation-duration:3s!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-view="plan">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-fuel" viewBox="0 0 24 24"><path d="M5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15.5M3.5 20.5h12M7.5 7h4v3.5h-4zM14 12.5h1.5A1.5 1.5 0 0 1 17 14v3a1.75 1.75 0 0 0 3.5 0V9l-3-3"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H11L10 21l8-11h-6z"/></symbol>
+<symbol id="i-fork" viewBox="0 0 24 24"><path d="M6 3.5V9a2.5 2.5 0 0 0 5 0V3.5M8.5 3.5v17M17.5 20.5V14H15V8c0-2.8 1-4.5 2.5-4.5z"/></symbol>
+<symbol id="i-view" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4h12l-2.5 4.5L18 13H6"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M3.5 17v-3.5L6 12l1.5-5h9L18 12l2.5 1.5V17zM6 12h12M6 17v2M18 17v2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 4v15m0 0-3.5-3.5M8 19l3.5-3.5M16 20V5m0 0-3.5 3.5M16 5l3.5 3.5"/></symbol>
+<symbol id="i-here" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+<symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3.5 19 20l-7-3.5L5 20z"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 5 5L19 7"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4z"/></symbol>
+</defs></svg>
 <div id="map" role="region" aria-label="Carte du trajet"></div>
-<dialog id="waze-d" aria-labelledby="waze-t"><h2 id="waze-t">Waze va un arrêt à la fois</h2>
-  <p>Ses liens n’acceptent qu’une destination. À chaque arrêt, il faudra revenir ici pour lancer l’étape suivante. Google Maps et Plans, eux, prennent tout le trajet d’un coup.</p>
-  <form method="dialog"><button class="btn" value="ok">Choisir Waze</button><button class="link" id="waze-no" value="">Garder Google Maps</button></form></dialog>
+<div id="status" role="status"></div>
 <main id="panel">
-  <h1>Mon trajet</h1>
-  <form id="form" autocomplete="off">
-    <div class="place"><label class="lab" for="from">Départ</label>
-      <input id="from" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="from-l" aria-autocomplete="list"><ul id="from-l" role="listbox" hidden></ul>
-      <button type="button" class="link" id="here">Partir de ma position</button></div>
-    <div class="place"><label class="lab" for="to">Destination</label>
-      <input id="to" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="to-l" aria-autocomplete="list"><ul id="to-l" role="listbox" hidden></ul></div>
-    <details class="sec" id="d-when"><summary><span>Quand</span><small id="d-when-s"></small></summary><div class="in">
-    <div class="two"><div><label class="lab" for="day">Jour</label><input id="day" type="date" required></div><div><label class="lab" for="at">Heure de départ</label><input id="at" type="time" value="08:00" required></div></div>
-    </div></details>
-    <details class="sec" id="d-car"><summary><span>Ma voiture</span><small id="d-car-s"></small></summary><div class="in">
-      <div id="cars" hidden><label class="lab" for="car">Véhicule</label><select id="car"></select></div>
-      <div class="two">
-        <div><label class="lab" for="fuel">Énergie</label><select id="fuel"><option value="gplc">GPL</option><option value="e10">Essence SP95-E10</option><option value="sp95">Essence SP95</option><option value="sp98">Essence SP98</option><option value="gazole">Diesel</option><option value="e85">Éthanol E85</option><option value="elec">Électricité</option></select></div>
-        <div><label class="lab" for="conso" id="conso-l">Conso (L/100 km)</label><input id="conso" type="number" inputmode="decimal" min="1" max="60" step="0.1" value="9" required></div>
-        <div><label class="lab" for="tank" id="tank-l">Plein (litres)</label><input id="tank" type="number" inputmode="decimal" min="1" max="300" step="any" value="40" required></div>
-        <div><label class="lab" for="level">Au départ : <output id="level-o">100 %</output></label><input id="level" type="range" min="0" max="100" step="5" value="100"></div>
+  <section class="view" id="v-plan">
+    <div class="top"><h1 tabindex="-1">Où va-t-on ?</h1><button type="button" class="pill" data-chat><svg class="i"><use href="#i-chat"/></svg>Demander</button></div>
+    <form id="form" autocomplete="off" novalidate>
+      <div class="ends">
+        <div class="place" id="p-from"><label for="from">Départ</label><input id="from" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="from-l" aria-autocomplete="list"><ul id="from-l" role="listbox" aria-label="Départs proposés" hidden></ul>
+          <button type="button" class="icon" id="here" aria-label="Partir de ma position" title="Partir de ma position"><svg class="i"><use href="#i-here"/></svg></button></div>
+        <div class="place" id="p-to"><label for="to">Destination</label><input id="to" type="text" placeholder="Ville ou adresse" role="combobox" aria-expanded="false" aria-controls="to-l" aria-autocomplete="list"><ul id="to-l" role="listbox" aria-label="Destinations proposées" hidden></ul>
+          <button type="button" class="icon" id="swap" aria-label="Inverser départ et destination" title="Inverser départ et destination"><svg class="i"><use href="#i-swap"/></svg></button></div>
       </div>
-      <div class="two">
-        <div><label class="lab" for="fuel2">Seconde énergie</label><select id="fuel2"><option value="">Aucune</option><option value="gplc">GPL</option><option value="e10" selected>Essence SP95-E10</option><option value="sp95">Essence SP95</option><option value="sp98">Essence SP98</option><option value="gazole">Diesel</option><option value="e85">Éthanol E85</option><option value="elec">Électricité</option></select></div>
-        <div data-dual><label class="lab" for="conso2" id="conso2-l">Conso (L/100 km)</label><input id="conso2" type="number" inputmode="decimal" min="1" max="60" step="0.1" value="7.5" required></div>
-        <div data-dual><label class="lab" for="tank2" id="tank2-l">Plein (litres)</label><input id="tank2" type="number" inputmode="decimal" min="1" max="300" step="any" value="45" required></div>
-        <div data-dual><label class="lab" for="level2">Au départ : <output id="level2-o">50 %</output></label><input id="level2" type="range" min="0" max="100" step="5" value="50"></div>
-      </div>
-      <div id="elec-box"><div class="two">
-        <div><label class="lab" for="plug">Recharge en route</label><select id="plug"><option value="ccs">Combo CCS, rapide</option><option value="chademo">CHAdeMO, rapide</option><option value="t2">Type 2, lente</option><option value="none">Non</option></select></div>
-        <div data-plug><label class="lab" for="kw">Charge max (kW)</label><input id="kw" type="number" inputmode="decimal" min="2" max="500" step="any" value="120" required></div>
-        <div data-plug><label class="lab" for="eprice">Prix (€/kWh)</label><input id="eprice" type="number" inputmode="decimal" min="0" max="3" step="any" value="0.6" required></div>
-      </div><p class="hint" id="kw-h"></p></div>
-      <div class="two">
-        <div><label class="lab" for="reserve">Marge gardée (km)</label><input id="reserve" type="number" inputmode="numeric" min="0" max="300" step="5" value="50" required></div>
-        <div><label class="lab" for="app">Navigation avec</label><select id="app"><option value="google">Google Maps</option><option value="apple">Apple Plans</option><option value="waze">Waze</option></select></div>
-      </div>
-      <p class="hint" id="range"></p>
-      <div class="two">
-        <div><label class="lab" for="tmin">Froid sur place (°C)</label><input id="tmin" type="number" min="-40" max="45" step="1" placeholder="Prévision météo"></div>
-        <div><label class="lab" for="near">Dernier plein près de l’arrivée</label><select id="near"><option value="auto">Selon le froid</option><option value="oui">Oui</option><option value="non">Non</option></select></div>
-      </div>
-      <div class="save"><label class="lab" for="car-name">Nom du véhicule</label><input id="car-name" type="text" maxlength="40" placeholder="Ma voiture">
-        <div class="save-b"><button type="button" class="btn" id="car-save">Enregistrer</button><button type="button" class="link" id="car-new" hidden>Ajouter comme nouveau véhicule</button><button type="button" class="link" id="car-del" hidden>Supprimer</button></div>
-        <p class="hint" id="car-h" role="status"></p></div>
-    </div></details>
-    <details class="sec" id="d-stops"><summary><span>Repas et curiosités</span><small id="d-stops-s"></small></summary><div class="in">
-    <fieldset style="margin-top:0"><legend>Mes repas en route</legend><div class="chips" id="meals"></div></fieldset>
-    <fieldset><legend>Ma curiosité</legend>
-      <div class="chips" id="cats"></div>
-      <div style="margin-top:12px"><label class="lab" for="free">Autre chose ?</label><input id="free" type="text" placeholder="moulin, abbaye, resto pour midi…"><p class="hint" id="free-h" hidden style="margin-top:6px"></p></div>
-      <div style="margin-top:12px"><label class="lab" for="detour">À moins de <output id="detour-o">5 km</output> de la route</label><input id="detour" type="range" min="1" max="20" step="1" value="5"></div>
-    </fieldset>
-    </div></details>
-    <button class="go" id="go">Tracer mon trajet</button>
-    <div id="status" role="status"></div>
-    <details class="sec" id="d-llm"><summary><span>Demander à mon LLM</span><small id="d-llm-s"></small></summary><div class="in">
-    <div id="ask" hidden><label class="lab" for="wish">Demandez à votre LLM</label>
-      <textarea id="wish" rows="3" placeholder="Paris-Lyon en GPL demain à 8 h, trouve-moi un resto ouvert à 13 h et une belle vue"></textarea>
+      <div class="picks" data-picks></div>
+      <button class="go" id="go">Voir le trajet</button>
+    </form>
+    <ul class="rows" id="recent" aria-label="Récents"></ul>
+  </section>
+
+  <section class="view" id="v-trip" hidden>
+    <div class="top"><button type="button" class="icon" id="back" aria-label="Changer de destination" title="Changer de destination"><svg class="i"><use href="#i-back"/></svg></button><p id="s-from"></p><button type="button" class="pill" data-chat><svg class="i"><use href="#i-chat"/></svg>Demander</button></div>
+    <div class="sign"><div>
+      <div class="d"><h1 tabindex="-1" id="s-to"></h1><span id="s-km"></span></div>
+      <dl><div><dt>Arrivée</dt><dd id="s-arr"></dd></div><div><dt>Durée</dt><dd id="s-h"></dd></div><div><dt id="s-eur-l">Carburant</dt><dd id="s-eur"></dd></div></dl>
+    </div></div>
+    <div class="picks" data-picks></div>
+    <div id="notes"></div>
+    <ol class="steps" id="steps"></ol>
+    <details class="fold"><summary id="why-t">Pourquoi ces arrêts ?</summary><div id="tips"></div></details>
+    <h2 class="add-h">Ajouter un arrêt</h2>
+    <div class="chips"><div id="meals" role="group" aria-label="Repas"></div><div id="cats" role="group" aria-label="Curiosités"></div></div>
+    <form class="find" id="find" autocomplete="off"><input id="free" type="text" aria-label="Autre recherche" placeholder="Abbaye, resto à 13 h…"><button class="btn">Chercher</button></form>
+    <p class="hint" id="free-h" role="status" hidden style="margin-top:8px"></p>
+    <div class="lvl"><label for="detour">Distance à la route <output id="detour-o">5 km</output></label><input id="detour" type="range" min="1" max="20" step="1" value="5"></div>
+    <section class="found" id="eat" hidden><h2>Où manger</h2><div id="eat-l"></div></section>
+    <section class="found" id="pois" hidden><h2>À voir en route</h2><p class="hint" id="pois-h"></p><ul class="list" id="pois-l"></ul><button type="button" class="link" id="more" hidden>En voir plus</button></section>
+    <section class="found" id="spec" hidden><h2>À goûter en route</h2><ul class="list" id="spec-l"></ul></section>
+    <div class="foot" id="nav"></div>
+  </section>
+
+  <section class="view" id="v-chat" hidden>
+    <div class="top"><button type="button" class="icon" id="chat-back" aria-label="Retour"><svg class="i"><use href="#i-back"/></svg></button><h1 tabindex="-1">Demander</h1></div>
+    <div id="ask" hidden><label for="wish">Votre LLM cherche, vérifie les horaires et modifie le trajet</label>
+      <textarea id="wish" rows="3" placeholder="Paris-Lyon demain à 8 h, avec un resto ouvert à 13 h"></textarea>
+      <div class="chips ex" id="ex"></div>
       <div class="ask-b"><button type="button" class="go" id="ask-go">Demander</button><button type="button" class="stop" id="ask-stop" hidden>Arrêter</button></div>
       <ol id="trace" aria-label="Ce que fait votre LLM" hidden></ol><p id="answer" role="status" hidden></p>
-      <button type="button" class="link" id="ask-new" hidden>Nouvelle conversation</button></div>
-    <details id="ai"><summary>Réglages</summary>
-      <p class="hint">Un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp). Il cherche lui-même des restaurants ouverts, des lieux et des stations, puis modifie le trajet. Le modèle doit savoir appeler des outils.</p>
-      <label class="lab" for="ai-url">Adresse du serveur</label><input id="ai-url" type="text" inputmode="url" placeholder="/llm/v1 ou https://llm.maison/v1">
-      <label class="lab" for="ai-model" style="margin-top:12px">Nom du modèle</label><input id="ai-model" type="text" autocapitalize="off">
+      <div class="acts"><button type="button" class="link" id="chat-trip" hidden>Voir le trajet</button><button type="button" class="link" id="ask-new" hidden>Nouvelle conversation</button></div></div>
+    <details class="fold" id="ai"><summary>Brancher mon LLM</summary>
+      <p class="hint">Un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), avec un modèle qui sait appeler des outils.</p>
+      <label for="ai-url">Adresse du serveur</label><input id="ai-url" type="text" inputmode="url" placeholder="/llm/v1 ou https://llm.maison/v1">
+      <label for="ai-model">Nom du modèle</label><input id="ai-model" type="text" autocapitalize="off"><p></p>
     </details>
-    </div></details>
-  </form>
-  <section id="result" hidden>
-    <h2>Le trajet</h2>
-    <dl class="sum"><div><dt>Distance</dt><dd id="s-km"></dd></div><div><dt>Conduite</dt><dd id="s-h"></dd></div><div><dt id="s-eur-l">Carburant</dt><dd id="s-eur"></dd></div></dl>
-    <div id="notes"></div>
-    <details class="more"><summary>Détails et conseils</summary><div id="tips"></div></details>
-    <ol class="steps" id="steps"></ol>
-    <div class="nav" id="nav"></div>
   </section>
-  <details class="sec" id="eat" hidden><summary><span>Où manger</span><small id="eat-s"></small></summary><div class="in" id="eat-l"></div></details>
-  <details class="sec" id="pois" hidden><summary><span>À voir en route</span><small id="pois-s"></small></summary><div class="in"><p class="hint" id="pois-h"></p><ul class="list" id="pois-l"></ul><button type="button" class="link" id="more" hidden>En voir plus</button></div></details>
-  <details class="sec" id="spec" hidden><summary><span>À goûter en route</span><small id="spec-s"></small></summary><ul class="list in" id="spec-l"></ul></details>
 </main>
+
+<dialog id="s-when" aria-labelledby="when-t"><form method="dialog" novalidate>
+  <div class="sh"><h2 id="when-t" tabindex="-1" autofocus>Quand partez-vous ?</h2><button class="icon" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="chips" id="quick"></div>
+  <div class="two"><div><label for="day">Jour</label><input id="day" type="date" required></div><div><label for="at">Heure</label><input id="at" type="time" value="08:00" required></div></div>
+  <div class="end-b"><button class="btn">Valider</button></div>
+</form></dialog>
+
+<dialog id="s-car" aria-labelledby="car-t"><form method="dialog" novalidate>
+  <div class="sh"><h2 id="car-t" tabindex="-1" autofocus>Votre voiture</h2><button class="icon" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <ul class="cars" id="cars"></ul>
+  <button type="button" class="link" id="car-new"><svg class="i"><use href="#i-plus"/></svg>Ajouter une voiture</button>
+  <div class="grp"><h3>Au départ de ce trajet</h3>
+    <div class="lvl"><label for="level"><span id="level-l"></span><output id="level-o"></output></label><input id="level" type="range" min="0" max="100" step="5" value="100"></div>
+    <div class="lvl" data-dual><label for="level2"><span id="level2-l"></span><output id="level2-o"></output></label><input id="level2" type="range" min="0" max="100" step="5" value="50"></div></div>
+  <div class="grp"><h3>En cas de grand froid</h3><div class="two">
+    <div><label for="tmin">Température sur place</label><input id="tmin" type="number" min="-40" max="45" step="1" placeholder="Selon la météo"></div>
+    <div><label for="near">Dernier plein près de l’arrivée</label><select id="near"><option value="auto">Selon le froid</option><option value="oui">Oui</option><option value="non">Non</option></select></div></div></div>
+  <div class="end-b"><button class="btn">Valider</button></div>
+</form></dialog>
+
+<dialog id="s-edit" aria-labelledby="edit-t"><form id="edit" autocomplete="off" novalidate>
+  <div class="sh"><h2 id="edit-t" tabindex="-1" autofocus>Nouvelle voiture</h2><button type="button" class="icon" id="edit-x" aria-label="Annuler"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <label for="car-name">Nom</label><input id="car-name" type="text" maxlength="40" placeholder="Ma voiture">
+  <div class="two">
+    <div class="wide"><label for="fuel">Énergie</label><select id="fuel"><option value="gplc">GPL</option><option value="e10">Essence SP95-E10</option><option value="sp95">Essence SP95</option><option value="sp98">Essence SP98</option><option value="gazole">Diesel</option><option value="e85">Éthanol E85</option><option value="elec">Électricité</option></select></div>
+    <div><label for="conso" id="conso-l">Conso (L/100 km)</label><input id="conso" type="number" inputmode="decimal" min="1" max="60" step="0.1" value="9" required></div>
+    <div><label for="tank" id="tank-l">Plein (litres)</label><input id="tank" type="number" inputmode="decimal" min="1" max="300" step="any" value="40" required></div>
+  </div>
+  <div class="two">
+    <div class="wide"><label for="fuel2">Seconde énergie</label><select id="fuel2"><option value="">Aucune</option><option value="gplc">GPL</option><option value="e10" selected>Essence SP95-E10</option><option value="sp95">Essence SP95</option><option value="sp98">Essence SP98</option><option value="gazole">Diesel</option><option value="e85">Éthanol E85</option><option value="elec">Électricité</option></select></div>
+    <div data-dual><label for="conso2" id="conso2-l">Conso (L/100 km)</label><input id="conso2" type="number" inputmode="decimal" min="1" max="60" step="0.1" value="7.5" required></div>
+    <div data-dual><label for="tank2" id="tank2-l">Plein (litres)</label><input id="tank2" type="number" inputmode="decimal" min="1" max="300" step="any" value="45" required></div>
+  </div>
+  <div class="grp" id="elec-box"><h3>Recharge en route</h3><div class="two">
+    <div class="wide"><label for="plug">Prise</label><select id="plug"><option value="ccs">Combo CCS, rapide</option><option value="chademo">CHAdeMO, rapide</option><option value="t2">Type 2, lente</option><option value="none">Pas de recharge en route</option></select></div>
+    <div data-plug><label for="kw">Puissance max (kW)</label><input id="kw" type="number" inputmode="decimal" min="2" max="500" step="any" value="120" required></div>
+    <div data-plug><label for="eprice">Prix (€/kWh)</label><input id="eprice" type="number" inputmode="decimal" min="0" max="3" step="any" value="0.6" required></div>
+  </div><p class="hint" id="kw-h" style="margin-top:8px"></p></div>
+  <div class="grp"><div class="two" style="margin-top:0">
+    <div><label for="reserve">Marge gardée (km)</label><input id="reserve" type="number" inputmode="numeric" min="0" max="300" step="5" value="50" required></div>
+    <div><label for="app">Navigation avec</label><select id="app"><option value="google">Google Maps</option><option value="apple">Apple Plans</option><option value="waze">Waze</option></select></div>
+  </div><p class="hint" id="range" style="margin-top:12px"></p></div>
+  <div class="end-b"><button class="btn" id="car-save">Enregistrer</button><button type="button" class="link del" id="car-del">Supprimer</button></div>
+</form></dialog>
+
+<dialog id="waze-d" aria-labelledby="waze-t"><form method="dialog">
+  <h2 id="waze-t" tabindex="-1" autofocus>Waze va un arrêt à la fois</h2>
+  <p style="margin-top:10px">Ses liens n’acceptent qu’une destination. À chaque arrêt, revenez ici : le bouton du bas propose l’étape suivante. Google Maps et Plans, eux, prennent tout le trajet d’un coup.</p>
+  <div class="end-b"><button class="btn" value="ok">Choisir Waze</button><button class="link" id="waze-no" value="">Garder Google Maps</button></div></form></dialog>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script id="logic">
 // Calculs purs, sans page ni réseau. Points en [lon, lat], distances en km.
@@ -438,6 +546,9 @@ const Trip = (() => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const link = (href, text) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+  const icon = (n) => { const x = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); x.setAttribute('class', 'i'); x.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + n); x.append(u); return x; };
+  const btn = (cls, text, run, ico) => { const b = el('button', cls); b.type = 'button'; if (ico) b.append(icon(ico)); if (text) b.append(text); b.onclick = run; return b; };
+  const wide = matchMedia('(min-width:900px)');
   const dur = (s) => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
   const FUELS = { gplc: 'GPL', e10: 'SP95-E10', sp95: 'SP95', sp98: 'SP98', gazole: 'diesel', e85: 'E85', elec: 'électricité' };
   const PETROL = ['e10', 'sp95', 'sp98'], LE = { gplc: 'le GPL', gazole: 'le diesel', e85: 'l’éthanol', elec: 'l’électricité' }, unit = (f) => f === 'elec' ? 'kWh' : 'L';
@@ -462,8 +573,10 @@ const Trip = (() => {
     map.addSource('route', { type: 'geojson', data: routeGeo });
     const layout = { 'line-cap': 'round', 'line-join': 'round' };
     map.addLayer({ id: 'route-b', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': 9 } });
-    map.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': '#1e3a8a', 'line-width': 5 } });
+    map.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': '#0a4a9e', 'line-width': 5 } });
   };
+  const foldCredits = () => document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact')?.classList.remove('maplibregl-compact-show'); // les sources restent derrière le « i »
+  setTimeout(foldCredits, 6000);
   map.on('load', drawRoute); map.on('idle', () => { if (routeGeo && !map.getSource('route')) drawRoute(); });
   let stopMarks = [], poiMarks = new Map();
   const marker = (node, at, popup) => { const m = new maplibregl.Marker({ element: node }).setLngLat(at); if (popup) m.setPopup(new maplibregl.Popup({ offset: 14 }).setDOMContent(popup)); return m.addTo(map); };
@@ -611,9 +724,9 @@ const Trip = (() => {
   function placeInput(id) {
     const inp = $(id), ul = $(id + '-l'); let found = [], sel = -1, timer = 0, seq = 0;
     const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
-    const pick = (f) => { if (!f) return; seq++; clearTimeout(timer); inp.value = f.label; ends[id] = f; close(); };
+    const pick = (f, chosen) => { if (!f) return; seq++; clearTimeout(timer); inp.value = f.label; ends[id] = f; close(); if (chosen) placed(id); };
     const show = () => {
-      ul.replaceChildren(...found.map((f, i) => { const li = el('li', '', f.label); li.id = id + '-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === sel); if (f.ctx) li.append(el('small', '', f.ctx)); li.onmousedown = (e) => { e.preventDefault(); pick(f); }; return li; }));
+      ul.replaceChildren(...found.map((f, i) => { const li = el('li', '', f.label); li.id = id + '-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === sel); if (f.ctx) li.append(el('small', '', f.ctx)); li.onmousedown = (e) => { e.preventDefault(); pick(f, true); }; return li; }));
       ul.hidden = !found.length; inp.setAttribute('aria-expanded', !!found.length);
       if (sel >= 0) inp.setAttribute('aria-activedescendant', id + '-' + sel);
     };
@@ -624,7 +737,7 @@ const Trip = (() => {
     inp.addEventListener('keydown', (e) => {
       if (ul.hidden) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = (sel + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length; show(); e.preventDefault(); }
-      else if (e.key === 'Enter') { pick(found[sel]); e.preventDefault(); } else if (e.key === 'Escape') close();
+      else if (e.key === 'Enter') { pick(found[sel], true); e.preventDefault(); } else if (e.key === 'Escape') close();
     });
     inp.addEventListener('blur', close);
     // Texte tapé sans choisir de suggestion : on prend le premier résultat
@@ -633,10 +746,13 @@ const Trip = (() => {
   const resolveFrom = placeInput('from'), resolveTo = placeInput('to');
   // Le dernier départ est repris : il ne reste que la destination à saisir
   try { const f = JSON.parse(localStorage.getItem('trajet-depart')); if (f && f.label && Array.isArray(f.at)) { ends.from = f; $('from').value = f.label; } } catch (e) { log('départ illisible', e); }
+  // Destination choisie : on trace sans attendre. Départ choisi : on passe à la destination.
+  function placed(id) { if (!$('to').value.trim()) $('to').focus(); else if (!$('from').value.trim()) $('from').focus(); else if (id === 'to') { $('to').blur(); compute(); } }
+  $('swap').onclick = () => { [ends.from, ends.to] = [ends.to, ends.from]; [$('from').value, $('to').value] = [$('to').value, $('from').value]; };
   $('here').onclick = () => {
     if (!navigator.geolocation) return say('La position n’est pas disponible dans ce navigateur.', true);
     say('Recherche de votre position…');
-    navigator.geolocation.getCurrentPosition((p) => { ends.from = { label: 'Ma position', at: [p.coords.longitude, p.coords.latitude] }; $('from').value = 'Ma position'; say(''); }, () => say('Position refusée ou introuvable. Tapez une ville à la place.', true), { timeout: 10000 });
+    navigator.geolocation.getCurrentPosition((p) => { ends.from = { label: 'Ma position', at: [p.coords.longitude, p.coords.latitude] }; $('from').value = 'Ma position'; say(''); placed('from'); }, () => say('Position refusée ou introuvable. Tapez une ville à la place.', true), { timeout: 10000 });
   };
 
   // ---------- Formulaire ----------
@@ -644,13 +760,15 @@ const Trip = (() => {
   for (const [k, c] of Object.entries(CATS)) { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.name = 'cat'; l.append(i, el('span', '', c)); $('cats').append(l); }
   const isoDay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
-  $('day').value = inDays(0);
   // Heures de passage retenues pour chaque repas, en heures
   const MEALS = { midi: { label: 'Déjeuner', le: 'le déjeuner', from: 11.75, to: 13.5 }, soir: { label: 'Dîner', le: 'le dîner', from: 19, to: 21 } };
   for (const [k, m] of Object.entries(MEALS)) { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.name = 'meal'; l.append(i, el('span', '', m.label)); $('meals').append(l); }
   const tick = (name, list) => list.forEach((v) => { const i = document.querySelector('[name=' + name + '][value="' + v + '"]'); if (i) i.checked = true; });
   const KEEP = ['at', 'fuel', 'conso', 'tank', 'reserve', 'fuel2', 'conso2', 'tank2', 'level2', 'plug', 'kw', 'eprice', 'app', 'detour', 'free', 'ai-url', 'ai-model'];
+  $('day').value = inDays(0);
   try { const s = JSON.parse(localStorage.getItem('trajet') || '{}'); KEEP.forEach((k) => { if (s[k] != null) $(k).value = s[k]; }); tick('cat', s.cats || []); tick('meal', s.meals || []); if (s.dual === false || s.dual && s.fuel !== 'gplc') $('fuel2').value = ''; } catch (e) { log('réglages illisibles', e); }
+  // Heure habituelle déjà passée aujourd'hui : on propose demain
+  if (new Date() > new Date(inDays(0) + 'T' + ($('at').value || '08:00'))) $('day').value = inDays(1);
   const ticked = (name) => [...document.querySelectorAll('[name=' + name + ']:checked')].map((i) => i.value);
   const cats = () => ticked('cat');
   const hours = () => { const [h, m] = ($('at').value || '08:00').split(':').map(Number); return h + m / 60; };
@@ -684,71 +802,122 @@ const Trip = (() => {
   // Véhicules enregistrés avant le choix libre de la seconde énergie
   garage.list.forEach((v) => { const o = v.specs; v.specs = Object.fromEntries(CAR.map((k) => [k, k === 'fuel2' && o.dual != null && !(o.dual && o.fuel === 'gplc') ? '' : o[k] != null ? o[k] : $(k).value])); });
   const mine = () => garage.list.find((v) => v.id === garage.active);
-  const sameCar = (v) => v && v.name === ($('car-name').value.trim() || 'Ma voiture') && JSON.stringify(v.specs) === JSON.stringify(specs());
-  function useCar(v) { if (typeof v.specs.app === 'string') setTimeout(() => { app = $('app').value; before.fuel = $('fuel').value; before.fuel2 = $('fuel2').value; }); garage.active = v.id; CAR.forEach((k) => { if (v.specs[k] != null) $(k).value = v.specs[k]; }); $('car-name').value = v.name; }
-  function storeCars(text) {
-    try { localStorage.setItem('trajet-vehicules', JSON.stringify(garage)); } catch (e) { text = 'Ce navigateur refuse l’enregistrement (navigation privée ?).'; }
-    refresh(); $('car-h').textContent = text;
-  }
-  function saveCar(fresh) {
-    const bad = [...document.querySelectorAll('#d-car input')].find((i) => !i.checkValidity()); if (bad) return bad.reportValidity();
-    const v = { id: fresh || !mine() ? 'v' + Date.now() : garage.active, name: $('car-name').value.trim() || 'Ma voiture', specs: specs() };
-    garage.list = fresh || !mine() ? [...garage.list, v] : garage.list.map((x) => x.id === v.id ? v : x); useCar(v); storeCars('« ' + v.name + ' » est enregistré. Il sera repris à la prochaine ouverture.');
-  }
-  $('car-save').onclick = () => saveCar(false); $('car-new').onclick = () => saveCar(true);
-  $('car-del').onclick = () => { const v = mine(); if (!v) return; garage.list = garage.list.filter((x) => x !== v); if (garage.list[0]) useCar(garage.list[0]); else { garage.active = null; $('car-name').value = ''; } storeCars('« ' + v.name + ' » est supprimé.'); };
-  $('car').oninput = () => { const v = garage.list.find((x) => x.id === $('car').value); if (v) { useCar(v); storeCars(''); } };
-  if (mine()) useCar(mine());
-  // Résumé de chaque section repliée
-  function summaries(c) {
-    const d = $('day').value, v = mine(), num = (x) => String(x).replace('.', ',');
-    $('d-when-s').textContent = (d === inDays(0) ? 'Aujourd’hui' : d === inDays(1) ? 'Demain' : d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '') + ', ' + clock(hours() * 3600);
-    $('d-car-s').textContent = (v ? v.name + (sameCar(v) ? '' : ' (modifié)') : cap(FUELS[c.fuel]) + (c.dual ? ' + ' + (PETROL.includes(c.fuel2) ? 'essence' : FUELS[c.fuel2]) : '')) + ', ' + num(c.conso) + (c.dual ? (unit(c.fuel) === unit(c.fuel2) ? '' : ' ' + unit(c.fuel)) + ' / ' + num(c.conso2) : '') + ' ' + unit(c.dual ? c.fuel2 : c.fuel) + '/100' + (c.level < 1 ? ', ' + nf(c.level * 100) + ' %' : '');
-    const wants = [...ticked('meal').map((k) => MEALS[k].label), ...cats().map((k) => CATS[k]), $('free').value.trim()].filter(Boolean); $('d-stops-s').textContent = wants.join(', ') || 'Aucun';
-    $('d-llm-s').textContent = $('ai-url').value.trim() && $('ai-model').value.trim() ? $('ai-model').value.trim() : 'Non branché';
-    $('car').replaceChildren(...garage.list.map((x) => { const o = el('option', '', x.name); o.value = x.id; o.selected = x.id === garage.active; return o; })); $('cars').hidden = garage.list.length < 2;
-    $('car-new').hidden = !v || sameCar(v); $('car-del').hidden = !v; $('car-save').disabled = !!sameCar(v); $('car-save').textContent = sameCar(v) ? 'Enregistré' : v ? 'Enregistrer les changements' : 'Enregistrer'; $('car-h').textContent = sameCar(v) ? 'Pour en ajouter un autre, changez le nom et les valeurs.' : '';
-  }
-  // Un champ à corriger dans une section repliée : on l'ouvre
-  $('form').addEventListener('invalid', (e) => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true);
-  const refresh = () => {
-    const c = car(); $('level-o').textContent = $('level').value + ' %'; $('detour-o').textContent = $('detour').value + ' km';
-$('level2-o').textContent = $('level2').value + ' %';
-    for (const [i, f] of [['', $('fuel').value], ['2', $('fuel2').value]]) { const e = f === 'elec'; $('conso' + i + '-l').textContent = e ? 'Conso (kWh/100 km)' : 'Conso (L/100 km)'; $('tank' + i + '-l').textContent = e ? 'Batterie (kWh)' : 'Plein (litres)'; }
-    document.querySelectorAll('[data-dual]').forEach((d) => { d.hidden = !c.dual; d.querySelector('input').disabled = !c.dual; });
-    $('fuel2').querySelector('[value=elec]').disabled = $('fuel').value === 'elec';
-    const elec = c.fuel === 'elec', plugged = elec && c.plug !== 'none'; $('elec-box').hidden = !elec; document.querySelectorAll('[data-plug]').forEach((d) => { d.hidden = !plugged; d.querySelector('input').disabled = !plugged; });
-    $('kw-h').textContent = !elec ? '' : !plugged ? 'Seule la charge du départ compte.' : c.kw > 0 && c.tank > 0 ? 'De 10 à 80 % en ' + dur(Trip.chargeSec(c, 1e3, 0.1, 0.8)) + ' environ, si la borne suit. Corrigez la puissance si votre voiture fait autrement.' : '';
-    const km = (l, per) => l / per * 100, ok = c.conso > 0 && c.tank > 0 && (!c.dual || c.conso2 > 0 && c.tank2 > 0);
-    $('range').textContent = !ok ? '' : c.dual ? 'Pleins faits, environ ' + nf(km(c.tank, c.conso)) + ' km ' + to(c.fuel, c) + ' et ' + nf(km(c.tank2, c.conso2)) + ' km ' + to(c.fuel2, c) + '. Au départ, il reste ' + nf(km(c.tank * c.level, c.conso)) + ' km et ' + nf(km(c.tank2 * c.level2, c.conso2)) + ' km. La marge est gardée sur ' + the(c.fuel2, c) + '.' : (elec ? 'Une charge complète' : 'Un plein') + ' fait environ ' + nf(km(c.tank, c.conso)) + ' km. Au départ, il reste ' + nf(km(c.tank * c.level, c.conso)) + ' km.';
-    if (trip && trip.view && trip.view.app !== $('app').value) render(...trip.view.args);
-    summaries(c);
-    $('ai').open = $('ai').open || !($('ai-url').value.trim() && $('ai-model').value.trim()); $('ask').hidden = !($('ai-url').value.trim() && $('ai-model').value.trim());
-    try { localStorage.setItem('trajet', JSON.stringify({ ...Object.fromEntries(KEEP.map((k) => [k, $(k).value])), cats: cats(), meals: ticked('meal') })); } catch (e) { /* stockage bloqué : sans conséquence */ }
-  };
-
-  // ---------- Calcul ----------
-  let trip = null, run = 0; // trip : { a, b, car, ln, km, stations, pois, chosen }
+  const sameCar = (v) => v && JSON.stringify(v.specs) === JSON.stringify(specs());
   // Passer d'un carburant à l'électricité change d'unité : on repart d'une valeur courante
-  const TYPICAL = { fuel: { elec: [18, 60], other: [7, 50] }, fuel2: { elec: [20, 12], other: [7.5, 45] } }, before = { fuel: $('fuel').value, fuel2: $('fuel2').value };
+  const TYPICAL = { fuel: { elec: [18, 60], other: [7, 50] }, fuel2: { elec: [20, 12], other: [7.5, 45] } }, before = {}; let app = 'google';
+  const synced = () => { before.fuel = $('fuel').value; before.fuel2 = $('fuel2').value; app = $('app').value; }; synced();
   for (const k of ['fuel', 'fuel2']) $(k).addEventListener('input', () => {
     const now = $(k).value, was = before[k], i = k === 'fuel' ? '' : '2'; if (now === 'elec' && k === 'fuel' && $('fuel2').value === 'elec') $('fuel2').value = before.fuel2 = '';
     if (now && (now === 'elec') !== (was === 'elec')) [$('conso' + i).value, $('tank' + i).value] = TYPICAL[k][now === 'elec' ? 'elec' : 'other'];
     if (now === 'elec' && was !== 'elec') { $('plug').value = k === 'fuel' ? 'ccs' : 'none'; if (k === 'fuel') $('fuel2').value = before.fuel2 = ''; } // hybride rechargeable : pas de charge rapide en général
     before[k] = now;
   });
-  let app = $('app').value;
   $('app').addEventListener('change', () => { if ($('app').value !== 'waze') { app = $('app').value; return; } $('waze-no').textContent = 'Garder ' + APPS[app].name; $('waze-d').returnValue = ''; $('waze-d').showModal(); });
   $('waze-d').addEventListener('close', () => { if ($('waze-d').returnValue === 'ok') app = 'waze'; else $('app').value = app; refresh(); });
+
+  // ---------- Garage ----------
+  const setSpecs = (o) => { CAR.forEach((k) => { if (o[k] != null) $(k).value = o[k]; }); synced(); };
+  const storeCars = () => { try { localStorage.setItem('trajet-vehicules', JSON.stringify(garage)); } catch (e) { say('Ce navigateur refuse l’enregistrement (navigation privée ?).', true); } };
+  if (mine()) setSpecs(mine().specs);
+  // La fiche d'une voiture : ce qui ne change pas d'un trajet à l'autre. « then » s'exécute après l'enregistrement.
+  let undo = null, editing = null, after = null;
+  function editCar(v, then) {
+    undo = specs(); editing = v; after = then || null; $('car-name').value = v ? v.name : '';
+    if (v) setSpecs(v.specs); else if (garage.list.length) { $('fuel').value = 'e10'; $('fuel2').value = ''; [$('conso').value, $('tank').value] = TYPICAL.fuel.other; synced(); }
+    $('edit-t').textContent = v ? 'Modifier ' + v.name : garage.list.length ? 'Nouvelle voiture' : 'D’abord, votre voiture'; $('car-save').textContent = then ? 'Enregistrer et voir le trajet' : 'Enregistrer'; $('car-del').hidden = !v;
+    refresh(); $('s-edit').returnValue = ''; open('s-edit');
+  }
+  $('edit').addEventListener('submit', (e) => {
+    e.preventDefault(); const bad = wrong('s-edit'); if (bad) return bad.reportValidity();
+    const v = { id: editing ? editing.id : 'v' + Date.now(), name: $('car-name').value.trim() || 'Ma voiture', specs: specs() };
+    garage.list = editing ? garage.list.map((x) => x.id === v.id ? v : x) : [...garage.list, v]; garage.active = v.id; storeCars(); $('s-edit').close('ok');
+  });
+  $('edit-x').onclick = () => $('s-edit').close();
+  $('car-del').onclick = () => { garage.list = garage.list.filter((x) => x.id !== editing.id); if (garage.active === editing.id) { garage.active = garage.list[0] ? garage.list[0].id : null; if (mine()) undo = mine().specs; } storeCars(); $('s-edit').close(); };
+  $('s-edit').addEventListener('close', () => { const ok = $('s-edit').returnValue === 'ok', then = after; after = null; if (!ok && undo) setSpecs(undo); refresh(); if (ok && then) then(); });
+  $('car-new').onclick = () => editCar(null);
+  // Autonomie d'une fiche, en clair
+  const reach = (o) => { const n = (f, l, per) => nf(l / per * 100) + ' km ' + to(f, { dual: !!o.fuel2, fuel: o.fuel, fuel2: o.fuel2 }); return n(o.fuel, o.tank, o.conso) + (o.fuel2 ? ', ' + n(o.fuel2, o.tank2, o.conso2) : ''); };
+
+  // ---------- Volets et écrans ----------
+  const wrong = (id) => [...$(id).querySelectorAll('input')].find((i) => !i.disabled && !i.checkValidity());
+  const asked = () => JSON.stringify([car(), $('day').value, $('at').value, $('tmin').value, $('near').value]); // ce dont dépend le tracé
+  let shown = '';
+  function open(id) { if (!document.querySelector('dialog[open]')) shown = asked(); $(id).showModal(); $(id).scrollTop = 0; }
+  for (const d of document.querySelectorAll('dialog')) {
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    // Un réglage changé depuis le trajet affiché : on retrace tout seul
+    d.addEventListener('close', () => { refresh(); if (!document.querySelector('dialog[open]') && view() === 'trip' && asked() !== shown) { shown = asked(); compute(); } });
+  }
+  for (const id of ['s-when', 's-car']) $(id).querySelector('form').addEventListener('submit', (e) => { const bad = wrong(id); if (bad) { e.preventDefault(); bad.reportValidity(); } });
+  const QUICK = { 'Maintenant': () => { const d = new Date(); $('day').value = isoDay(d); $('at').value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, 'Aujourd’hui': () => { $('day').value = inDays(0); }, 'Demain': () => { $('day').value = inDays(1); } };
+  $('quick').append(...Object.entries(QUICK).map(([t, run]) => btn('chip', t, () => { run(); refresh(); })));
+  const view = () => document.body.dataset.view, HASH = { plan: '', trip: '#trajet', chat: '#demander' };
+  // Chaque écran a son adresse : le bouton Retour du téléphone fonctionne, et un rechargement rouvre le trajet
+  function setView(v, how) {
+    const was = view(); if (v === 'trip' && !trip) v = 'plan'; document.body.dataset.view = v; ['plan', 'trip', 'chat'].forEach((k) => { $('v-' + k).hidden = k !== v; });
+    if (how !== 'pop' && was !== v) history[how === 'first' ? 'replaceState' : 'pushState']({ v, prev: how === 'first' ? null : was }, '', location.pathname + location.search + HASH[v]);
+    if (v === 'plan') recents(); if (v === 'chat') $('chat-trip').hidden = !trip;
+    if (was !== v) { if ($('status').className) say(''); if (trip && trip.path) fit(); scrollTo(0, 0); $('panel').scrollTop = 0; if (how !== 'first') $('v-' + v).querySelector('h1').focus({ preventScroll: true }); }
+  }
+  const back = (v) => { if (history.state && history.state.prev === v) history.back(); else setView(v); };
+  addEventListener('popstate', (e) => setView(e.state && e.state.v || Object.keys(HASH).find((k) => HASH[k] === location.hash) || 'plan', 'pop'));
+  $('back').onclick = () => back('plan'); $('chat-back').onclick = () => back(trip && history.state && history.state.prev !== 'plan' ? 'trip' : 'plan'); $('chat-trip').onclick = () => setView('trip');
+  document.querySelectorAll('[data-chat]').forEach((b) => { b.onclick = () => { setView('chat'); if (!$('ask').hidden && wide.matches) $('wish').focus(); }; });
+  $('ex').append(...['Un resto ouvert à 13 h', 'Une belle vue à mi-chemin', 'Où faire le plein le moins cher ?'].map((t) => btn('chip', t, () => { $('wish').value = t; $('wish').focus(); })));
+  // Destinations récentes et dernier trajet
+  const stored = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const whenText = (day, at) => (day === inDays(0) ? 'Aujourd’hui' : day === inDays(1) ? 'Demain' : day ? new Date(day + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '') + ', ' + +at.slice(0, 2) + ' h ' + at.slice(3, 5);
+  function recents() {
+    const row = (ico, title, sub, run) => { const li = el('li'), b = btn('', '', run, ico), x = el('span'); x.append(el('b', '', title), el('small', '', sub)); b.append(x); li.append(b); return li; };
+    const last = stored('trajet-dernier'), list = (stored('trajet-recents') || []).filter((f) => f && f.label && Array.isArray(f.at));
+    $('recent').replaceChildren(...(last && last.v === 1 && Date.now() - last.saved < 7 * 864e5 ? [row('flag', 'Reprendre ' + last.a.label + ' – ' + last.b.label, 'Départ ' + whenText(last.day, last.time).toLowerCase(), () => { try { restore(last); setView('trip'); } catch (e) { log(e); say('Ce trajet ne peut pas être repris. Retracez-le.', true); } })] : []),
+      ...list.slice(0, 4).map((f) => row('clock', f.label, f.ctx || '', () => { ends.to = f; $('to').value = f.label; placed('to'); })));
+  }
+  const remind = (f) => { try { localStorage.setItem('trajet-recents', JSON.stringify([{ label: f.label, ctx: f.ctx, at: f.at }, ...(stored('trajet-recents') || []).filter((x) => x.label !== f.label)].slice(0, 6))); } catch (e) { /* stockage bloqué : sans conséquence */ } };
+  // Date et voiture, rappelées sur l'accueil et sur le trajet
+  const nameOf = (f) => PETROL.includes(f) ? 'essence' : FUELS[f];
+  function summaries(c) {
+    const v = mine(), pct = (x) => nf(x * 100) + ' %', pick = (ico, title, sub, id, todo) => { const b = btn('pick' + (todo ? ' todo' : ''), '', () => id === 's-car' && !garage.list.length ? editCar(null) : open(id), ico), x = el('span'); x.append(el('b', '', title), el('small', '', sub)); b.append(x); return b; };
+    // Ne redessine que si le texte change : le focus reste en place quand un volet se ferme
+    const key = [$('day').value, $('at').value, v && v.name, sameCar(v), c.level, c.level2, c.fuel, c.fuel2].join(); document.querySelectorAll('[data-picks]').forEach((d) => d.dataset.key !== key && (d.dataset.key = key, d.replaceChildren(
+      pick('clock', ...whenText($('day').value, $('at').value || '08:00').split(', ').reverse(), 's-when'),
+      v ? pick('car', v.name + (sameCar(v) ? '' : ', ajustée'), c.dual ? nameOf(c.fuel) + ' ' + pct(c.level) + ', ' + nameOf(c.fuel2) + ' ' + pct(c.level2) : (c.fuel === 'elec' ? 'Batterie ' : 'Réservoir ') + pct(c.level), 's-car') : pick('car', 'Votre voiture', 'À renseigner', 's-car', true))));
+    $('cars').replaceChildren(...garage.list.map((x) => {
+      const li = el('li', x.id === garage.active ? 'on' : ''), b = btn('ch', '', () => { garage.active = x.id; setSpecs(x.specs); storeCars(); refresh(); $('cars').querySelector('.on .ch').focus(); }), t = el('span'), e = btn('icon', '', () => editCar(x), 'pen');
+      b.setAttribute('aria-pressed', x.id === garage.active); t.append(el('b', '', x.name), el('small', '', reach(x.specs))); b.append(t); e.setAttribute('aria-label', 'Modifier ' + x.name); li.append(b, e); return li;
+    }));
+    for (const i of ['', '2']) { const f = $('fuel' + i).value, km = $('tank' + i).value * $('level' + i).value / $('conso' + i).value; $('level' + i + '-l').textContent = f ? cap(FUELS[f]) + ', ' + $('level' + i).value + ' %' : ''; $('level' + i + '-o').textContent = isFinite(km) ? nf(km) + ' km' : ''; }
+    [...$('quick').children].forEach((b, i) => { if (i) b.setAttribute('aria-pressed', $('day').value === inDays(i - 1)); });
+  }
+  const refresh = () => {
+    const c = car(); $('detour-o').textContent = $('detour').value + ' km';
+    for (const [i, f] of [['', $('fuel').value], ['2', $('fuel2').value]]) { const e = f === 'elec'; $('conso' + i + '-l').textContent = e ? 'Conso (kWh/100 km)' : 'Conso (L/100 km)'; $('tank' + i + '-l').textContent = e ? 'Batterie (kWh)' : 'Plein (litres)'; }
+    document.querySelectorAll('[data-dual]').forEach((d) => { d.hidden = !c.dual; d.querySelector('input').disabled = !c.dual; });
+    $('fuel2').querySelector('[value=elec]').disabled = $('fuel').value === 'elec';
+    const elec = c.fuel === 'elec', plugged = elec && c.plug !== 'none'; $('elec-box').hidden = !elec; document.querySelectorAll('[data-plug]').forEach((d) => { d.hidden = !plugged; d.querySelector('input').disabled = !plugged; });
+    $('kw-h').textContent = !elec ? '' : !plugged ? 'Seule la charge du départ compte.' : c.kw > 0 && c.tank > 0 ? 'De 10 à 80 % en ' + dur(Trip.chargeSec(c, 1e3, 0.1, 0.8)) + ' environ, si la borne suit. Corrigez la puissance si votre voiture fait autrement.' : '';
+    const ok = c.conso > 0 && c.tank > 0 && (!c.dual || c.conso2 > 0 && c.tank2 > 0);
+    $('range').textContent = !ok ? '' : 'Autonomie : environ ' + reach(specs()) + '. ' + (c.dual ? 'La marge est gardée sur ' + the(c.fuel2, c) + '.' : '');
+    if (trip && trip.view && trip.view.app !== $('app').value) render(...trip.view.args);
+    summaries(c);
+    $('ask').hidden = !($('ai-url').value.trim() && $('ai-model').value.trim());
+    try { localStorage.setItem('trajet', JSON.stringify({ ...Object.fromEntries(KEEP.map((k) => [k, $(k).value])), cats: cats(), meals: ticked('meal') })); } catch (e) { /* stockage bloqué : sans conséquence */ }
+  };
+
+  // ---------- Calcul ----------
+  let trip = null, run = 0; // trip : { a, b, car, ln, km, stations, pois, chosen }
   const stale = (n) => n !== run;
   $('form').addEventListener('submit', (e) => { e.preventDefault(); compute(); });
+  const busy = (on) => { $('go').disabled = on; $('go').textContent = on ? 'Calcul du trajet…' : 'Voir le trajet'; $('panel').classList.toggle('busy', on); };
   async function compute() {
-    const n = ++run; $('go').disabled = true;
-    try {
-      const words = readFree(); refresh(); await build(n, words); if (stale(n)) return;
-      $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    } catch (err) { log(err); if (!stale(n)) say(err.message, true); }
-    finally { if (!stale(n)) $('go').disabled = false; }
+    for (const id of ['to', 'from']) if (!$(id).value.trim()) { say(id === 'to' ? 'Indiquez votre destination.' : 'Indiquez votre départ.', true); return $(id).focus(); }
+    if (!mine()) return editCar(null, compute); // première visite : la voiture d'abord, une seule fois
+    for (const id of ['s-when', 's-car']) { const bad = wrong(id); if (bad) { open(id); return bad.reportValidity(); } }
+    const n = ++run; busy(true);
+    try { await build(n, readFree(), () => setView('trip')); }
+    catch (err) { log(err); if (!stale(n)) say(err.message, true); }
+    finally { if (!stale(n)) busy(false); }
   }
   // Une station qui vend les deux carburants ne fait qu'un arrêt
   function merge(list, list2) {
@@ -756,11 +925,11 @@ $('level2-o').textContent = $('level2').value + ' %';
     return [...by.values()];
   }
   // Route, pleins et lieux à partir du formulaire. Les arrêts déjà choisis restent si le départ et l'arrivée n'ont pas changé.
-  async function build(n, words) {
-    say('Recherche des lieux…');
+  async function build(n, words, show) {
+    say('Recherche des adresses…'); refresh();
     const a = await resolveFrom(), b = await resolveTo(), c = car();
     try { if (a.label !== 'Ma position') localStorage.setItem('trajet-depart', JSON.stringify(a)); } catch (e) { /* stockage bloqué : sans conséquence */ }
-    const want = cats(), meals = ticked('meal'), radius = +$('detour').value;
+    remind(b);
     if (Trip.dist(a.at, b.at) < 0.5) throw new Error('Le départ et la destination sont au même endroit.');
     if (c.dual ? c.reserve * c.conso2 / 100 >= c.tank2 : c.reserve * c.conso / 100 >= c.tank) throw new Error('La marge gardée dépasse l’autonomie d’un plein. Baissez-la.');
     say('Calcul de la route et des prix…');
@@ -768,14 +937,27 @@ $('level2-o').textContent = $('level2').value + ' %';
     const [r, stations, stations2] = await Promise.all([same ? trip.base : route([a.at, b.at], true), supply(c.fuel, c, a, b), c.dual ? supply(c.fuel2, c, a, b) : []]);
     const ln = Trip.line(r.coords, r.km, r.sec, r.times), cold = await loadCold(b, ln, r.km);
     if (stale(n)) return;
-    trip = { a, b, car: c, start: hours() * 3600, ln, base: r, km: r.km, stations: merge(stations, stations2), cold, pois: [], chosen: same ? trip.chosen : [], meals, eats: [], found: [], radius, anchors: [], words: null };
+    trip = { a, b, car: c, start: hours() * 3600, day: $('day').value, ln, base: r, km: r.km, stations: merge(stations, stations2), cold, pois: [], chosen: same ? trip.chosen : [], meals: ticked('meal'), eats: [], found: [], radius: +$('detour').value, anchors: [], words: null, leg: 0 };
     renderPois(); await replan(n); if (stale(n)) return;
-    renderSpec();
-    try {
-      if (want.length || words.length) { say('Recherche des lieux en route…'); const p = await loadPois(trip.ln, trip.km, want, words, radius); if (stale(n)) return; trip.pois = p; }
-      trip.words = words; renderPois(!!(want.length || words.length)); await updateMeals(n); if (!stale(n)) say('');
-    } catch (err) { log(err); if (!stale(n)) say(err.message + ' Le trajet affiché reste valable.', true); }
+    if (show) show();
+    await fill(n, words);
   }
+  // Restaurants et curiosités autour du trajet déjà tracé
+  async function fill(n, words) {
+    const want = cats(); trip.meals = ticked('meal'); trip.radius = +$('detour').value; trip.waiting = trip.meals.length > 0; renderSpec(); keepTrip();
+    try {
+      if (want.length || words.length) { say('Recherche des lieux en route…'); const p = await loadPois(trip.ln, trip.km, want, words, trip.radius); if (stale(n)) return; trip.pois = p; } else trip.pois = [];
+      trip.words = words; renderPois(!!(want.length || words.length)); await updateMeals(n); if (!stale(n)) say('');
+    } catch (err) { log(err); if (!stale(n)) { trip.waiting = false; renderPois(); say(err.message + ' Le trajet affiché reste valable.', true); } }
+  }
+  // Cocher une envie cherche tout de suite, sans retracer. Une phrase peut aussi changer l'heure ou le jour : là, on retrace.
+  function explore() {
+    if (!trip) return; const was = asked(), words = readFree(); refresh(); if (asked() !== was) return compute();
+    return fill(++run, words);
+  }
+  for (const id of ['meals', 'cats']) $(id).addEventListener('change', explore);
+  $('detour').addEventListener('change', explore);
+  $('find').addEventListener('submit', (e) => { e.preventDefault(); explore(); });
   // Température mini attendue sur place dans la semaine qui suit l'arrivée : saisie à la main, sinon Open-Meteo (15 jours au plus)
   async function loadCold(b, ln, km) {
     const day = $('day').value, typed = $('tmin').value.trim(); if (typed !== '') return { t: +typed, day, typed: true };
@@ -796,10 +978,10 @@ $('level2-o').textContent = $('level2').value + ' %';
   }
   // Les arrêts décalent les heures de passage : on recharge les restaurants du nouveau tronçon
   async function updateMeals(n) {
-    const spans = trip.meals.map((k) => { const w = mealWindow(k); return stretch(w.from, w.to, k); }).filter(Boolean); if (!spans.length) return;
+    const spans = trip.meals.map((k) => { const w = mealWindow(k); return stretch(w.from, w.to, k); }).filter(Boolean); trip.waiting = false; if (!spans.length) return renderPois(); trip.waiting = true; renderPois();
     say('Recherche des restaurants à l’heure du repas…');
     const [lists] = await Promise.all([Promise.all(spans.map(([a, b]) => eatsBetween(a, b, trip.radius))), loadHours()]); if (stale(n)) return;
-    trip.eats = lists.flat(); renderPois(); say('');
+    trip.eats = lists.flat(); trip.waiting = false; renderPois(); say('');
   }
 
   // ---------- LLM local (facultatif) ----------
@@ -826,7 +1008,7 @@ $('level2-o').textContent = $('level2').value + ' %';
         if (Object.hasOwn(FUELS, a.carburant || '')) energy('fuel', a.carburant); if (a.second_carburant === 'aucun') energy('fuel2', ''); else if (Object.hasOwn(FUELS, a.second_carburant || '') && !(a.second_carburant === 'elec' && $('fuel').value === 'elec')) energy('fuel2', a.second_carburant);
         num('conso', a.conso_100km); num('tank', a.plein); num('kw', a.charge_kw_max); num('level', a.reservoir_pourcent); num('conso2', a.conso2_100km); num('tank2', a.plein2); num('level2', a.niveau2_pourcent); num('tmin', a.froid_celsius);
         if (['auto', 'oui', 'non'].includes(a.dernier_plein_pres_arrivee)) $('near').value = a.dernier_plein_pres_arrivee;
-        refresh(); await build(++run, readFree()); return trip.summary;
+        refresh(); await build(++run, readFree()); $('chat-trip').hidden = false; return trip.summary;
       },
       done: (o) => o.distance_km + ' km, arrivée vers ' + o.arrivee,
     },
@@ -893,10 +1075,12 @@ $('level2-o').textContent = $('level2').value + ' %';
       done: (o) => 'Nouvelle arrivée vers ' + o.arrivee,
     },
   };
+  // Un trajet repris n'a plus la liste des stations : on la recharge au premier changement
+  const again = (n) => trip.stations ? replan(n) : build(n, trip.words || []);
   // Modifie les arrêts et retrace ; si le tracé échoue, on revient aux arrêts d'avant
   async function change(edit) {
     const before = trip.chosen.slice(), n = ++run;
-    try { edit(); await replan(n); } catch (e) { trip.chosen = before; renderPois(); throw e; }
+    try { edit(); await again(n); } catch (e) { trip.chosen = before; renderPois(); throw e; }
     if (stale(n)) throw new Error('Le trajet a changé entre-temps. Recommence.');
     await updateMeals(n).catch((e) => log(e));
   }
@@ -968,7 +1152,7 @@ $('level2-o').textContent = $('level2').value + ' %';
     const wish = $('wish').value.trim(); if (!wish) return $('wish').focus();
     $('ask-go').disabled = true; $('ask-stop').hidden = false;
     try { await agent(wish); $('wish').value = ''; }
-    catch (e) { log(e); step(e.message).end('', true); } finally { $('ask-go').disabled = false; $('ask-stop').hidden = true; say(''); $('go').disabled = false; }
+    catch (e) { log(e); step(e.message).end('', true); } finally { $('ask-go').disabled = false; $('ask-stop').hidden = true; say(''); busy(false); refresh(); }
   };
   $('ask-stop').onclick = () => halt && halt.abort();
   $('ask-new').onclick = () => { talk = []; $('trace').hidden = $('answer').hidden = $('ask-new').hidden = true; $('wish').focus(); };
@@ -1040,8 +1224,8 @@ $('level2-o').textContent = $('level2').value + ' %';
   function toggle(p) {
     const i = trip.chosen.findIndex((x) => x.id === p.id);
     if (i >= 0) trip.chosen.splice(i, 1); else { const no = pick(p); if (no) return say(no, true); }
-    renderPois(); clearTimeout(timer); say('Nouveau tracé…'); const n = ++run; $('go').disabled = false;
-    timer = setTimeout(async () => { try { await replan(n); if (stale(n)) return; say(''); await updateMeals(n); } catch (e) { log(e); if (!stale(n)) say(e.message, true); } }, 500);
+    renderPois(); clearTimeout(timer); say('Nouveau tracé…'); const n = ++run; busy(false);
+    timer = setTimeout(async () => { try { await again(n); if (stale(n)) return; say(''); await updateMeals(n); } catch (e) { log(e); if (!stale(n)) say(e.message, true); } }, 400);
   }
 
   // ---------- Affichage ----------
@@ -1061,84 +1245,126 @@ $('level2-o').textContent = $('level2').value + ' %';
     apple: { name: 'Plans', one: (p) => 'https://maps.apple.com/?daddr=' + ll(p) + '&dirflg=d', all: (a, b, stops) => 'https://maps.apple.com/directions?' + new URLSearchParams([['source', ll(a)], ['destination', ll(b)], ...stops.map((s) => ['waypoint', ll(s)]), ['mode', 'driving']]) },
     waze: { name: 'Waze', one: (p) => 'https://www.waze.com/ul?ll=' + encodeURIComponent(ll(p)) + '&navigate=yes' },
   };
-  const goTo = (p) => { const d = el('div', 'nav'), app = APPS[$('app').value], a = link(app.one(p), 'Y aller avec ' + app.name); a.setAttribute('aria-label', 'Aller à ' + (p.name || p.label) + ' avec ' + app.name); d.append(a); return d; };
-  const names = (st) => st.buys.map((b) => FUELS[b.fuel]).join(' et '), title = (s, st) => st.charge != null ? 'Recharge à ' + s.name : 'Plein de ' + names(st) + ' à ' + s.name;
+  const goTo = (p) => { const nav = APPS[$('app').value], a = link(nav.one(p), ''); a.className = 'link'; a.append(icon('nav'), 'Y aller'); a.setAttribute('aria-label', 'Aller à ' + (p.name || p.label) + ' avec ' + nav.name); return a; };
+  const names = (st) => st.buys.map((b) => FUELS[b.fuel]).join(' et '), title = (s, st) => (st.charge != null ? 'Recharge' : 'Plein de ' + names(st)) + (' à ' + s.name).replace(/^ à Le /, ' au ').replace(/^ à Les /, ' aux ');
+  // Montre un point sur la carte et ouvre sa bulle
+  let stopPins = new Map();
+  function spot(p) { if (!wide.matches) scrollTo({ top: 0, behavior: 'smooth' }); map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 11), padding: room(), duration: 600 }); const m = stopPins.get(p.id) || poiMarks.get(p.id); if (m && m.getPopup() && !m.getPopup().isOpen()) m.togglePopup(); }
+  const room = () => wide.matches ? { left: 500, top: 70, right: 70, bottom: 70 } : { top: 55, bottom: 45, left: 50, right: 50 };
+  function fit() { const box = new maplibregl.LngLatBounds(); trip.view.args[1].coords.forEach((x) => box.extend(x)); requestAnimationFrame(() => { map.resize(); map.fitBounds(box, { padding: room(), duration: 600 }); }); }
   function render(stops, r, sim, notes, fuelOk, tips) {
-    $('result').hidden = false; trip.view = { app: $('app').value, args: [stops, r, sim, notes, fuelOk, tips] }; const c = trip.car;
-    $('s-eur-l').textContent = c.fuel !== 'elec' ? 'Carburant' : c.dual ? 'Énergie' : 'Recharge';
-    $('s-km').textContent = nf(r.km) + ' km'; $('s-h').textContent = dur(r.sec);
-    const fuels = stops.filter((s) => s.type === 'fuel');
-    $('s-eur').textContent = fuels.length ? nf(sim.paid, 2) + ' €' : '0 €';
-    const more = r.km - trip.km;
+    trip.view = { app: $('app').value, args: [stops, r, sim, notes, fuelOk, tips] }; const c = trip.car, end = sim.steps[sim.steps.length - 1], targets = [...stops, trip.b];
+    const fuels = stops.filter((s) => s.type === 'fuel'), more = r.km - trip.km, plugIn = (s) => s.kw != null;
+    // Ce qu'on achète et ce qu'on consomme, par énergie
     const both = (a, b) => c.dual ? [a > 0.5 && nf(a) + ' ' + unit(c.fuel) + ' ' + of(c.fuel, c), b > 0.5 && nf(b) + ' ' + unit(c.fuel2) + ' ' + of(c.fuel2, c)].filter(Boolean).join(' et ') : nf(a) + ' ' + unit(c.fuel);
-    const got = [0, 0]; let charges = 0; sim.steps.forEach((st) => (st.buys || []).forEach((b, i) => { got[c.dual && b.fuel === c.fuel2 && (c.fuel !== c.fuel2 || i) ? 1 : 0] += b.litres; })); sim.steps.forEach((st) => { if (st.charge != null) charges++; });
-    const fills = fuels.length - charges, count = [charges && charges + (charges > 1 ? ' recharges' : ' recharge'), fills && fills + (fills > 1 ? ' pleins' : ' plein')].filter(Boolean).join(' et ');
-    const info = [fuelOk ? (fuels.length ? both(...got) + ' à acheter en ' + count + ', pour ' + (c.dual ? both(sim.gasKm * c.conso / 100, sim.petrolKm * c.conso2 / 100) : both(sim.used)) + ' consommés.' + (charges ? ' Comptez ' + dur(sim.wait) + ' de charge.' : '') : 'Pas besoin de ' + (c.fuel === 'elec' && !c.dual ? 'recharge' : 'plein') + ' : il restera ' + nf(sim.steps[sim.steps.length - 1].rangeIn) + ' km d’autonomie à l’arrivée.') : '', stops.length && more > 1 ? 'Les arrêts ajoutent ' + nf(more) + ' km et ' + dur(Math.max(0, r.sec - trip.base.sec)) + ' de conduite.' : ''].filter(Boolean).join(' ');
-    $('notes').replaceChildren(...notes.map((t) => el('p', 'warn', t)), el('p', 'hint', info));
-    $('tips').replaceChildren(...tips.map((t) => el('p', 'hint', t)), ...(stops.length ? [el('p', 'hint', 'Heures estimées hors bouchons, avec 10 min par plein, 5 min pour se brancher, 45 min par visite et 1 h par repas.')] : []));
-    const li = (cls, title, sub, p, mine) => { const x = el('li', cls); x.append(el('b', '', title)); sub.filter(Boolean).forEach((t) => x.append(el('small', '', t))); const go = p && goTo(p); if (go) x.append(go); if (mine) { const b = el('button', 'link', 'Retirer'); b.type = 'button'; b.setAttribute('aria-label', 'Retirer ' + p.name); b.onclick = () => toggle(p); go.append(b); } return x; };
-    let sec = trip.start; trip.anchors = [];
-    const sum = { distance_km: Math.round(r.km), conduite: dur(r.sec), depart: clock(trip.start), date: $('day').value, etapes: [], alertes: notes, conseils: tips };
+    const got = [0, 0]; sim.steps.forEach((st) => (st.buys || []).forEach((b, i) => { got[c.dual && b.fuel === c.fuel2 && (c.fuel !== c.fuel2 || i) ? 1 : 0] += b.litres; }));
+    const charges = fuels.filter(plugIn).length, fills = fuels.length - charges, count = [charges && charges + (charges > 1 ? ' recharges' : ' recharge'), fills && fills + (fills > 1 ? ' pleins' : ' plein')].filter(Boolean).join(' et ');
+    const info = [fuelOk ? (fuels.length ? both(...got) + ' à acheter en ' + count + ', pour ' + (c.dual ? both(sim.gasKm * c.conso / 100, sim.petrolKm * c.conso2 / 100) : both(sim.used)) + ' consommés.' + (charges ? ' Comptez ' + dur(sim.wait) + ' de charge.' : '') : 'Pas besoin de ' + (c.fuel === 'elec' && !c.dual ? 'recharge' : 'plein') + ' : il restera ' + nf(end.rangeIn) + ' km d’autonomie à l’arrivée.') : '', stops.length && more > 1 ? 'Les arrêts ajoutent ' + nf(more) + ' km et ' + dur(Math.max(0, r.sec - trip.base.sec)) + ' de conduite.' : ''].filter(Boolean).join(' ');
+    $('notes').replaceChildren(...notes.map((t) => el('p', 'warn', t)));
+    $('why-t').textContent = !fuels.length ? 'Autonomie et conseils' : fuels.length > 1 ? 'Pourquoi ces ' + count + ' ?' : charges ? 'Pourquoi cette recharge ?' : 'Pourquoi ce plein ?';
+    $('tips').replaceChildren(...[info, ...tips, 'Heures estimées hors bouchons' + (stops.length ? ', avec 10 min par plein, ' + (charges ? '5 min pour se brancher, ' : '') + '45 min par visite et 1 h par repas.' : '.')].filter(Boolean).map((t) => el('p', '', t)));
+    // Feuille de route
+    const hour = (sec) => { const t = el('time', '', clock(sec).replace(' (lendemain)', '')); if (sec >= 86370) t.append(el('small', '', 'lendemain')); return t; };
     const left = (st) => sim.dual ? nf(Math.max(0, st.range1)) + ' km ' + to(c.fuel, c) + ' et ' + nf(Math.max(0, st.range2)) + ' km ' + to(c.fuel2, c) : nf(Math.max(0, st.rangeIn)) + ' km d’autonomie';
-    $('steps').replaceChildren(li('', trip.a.label, ['Départ à ' + clock(trip.start) + (c.dual ? ', ' + FUELS[c.fuel] + ' à ' + nf(c.level * 100) + ' %, ' + (PETROL.includes(c.fuel2) ? 'essence' : FUELS[c.fuel2]) + ' à ' + nf(c.level2 * 100) + ' %' : (c.fuel === 'elec' ? ', batterie à ' : ', réservoir à ') + nf(c.level * 100) + ' %')]), ...stops.map((s, i) => {
-      const st = sim.steps[i]; sec += r.secs[i]; const when = 'vers ' + clock(sec) + ', km ' + nf(st.km); sec += pause(s, st);
+    const step = ({ cls, sec, ico, title, lines, p, info, mine, next, own }) => {
+      const li = el('li', cls), sg = el('span', 'sg'), body = el('div'), acts = el('div', 'acts'); sg.append(icon(ico));
+      body.append(p ? btn('t', title, () => spot(p)) : el('b', 't', title), ...lines.filter(Boolean).map((t) => t.nodeType ? t : el('p', '', t)));
+      if (p) acts.append(goTo(p)); if (own) acts.append(own);
+      if (info && info.length) { const d = el('details', 'det'); d.append(el('summary', '', 'Détails'), ...info.filter(Boolean).map((t) => el('small', '', t))); acts.append(d); }
+      if (mine) { const b = btn('link del', 'Retirer', () => toggle(p)); b.setAttribute('aria-label', 'Retirer ' + p.name); acts.append(b); }
+      if (acts.children.length) body.append(acts); if (next != null) body.append(el('p', 'leg', nf(r.legs[next]) + ' km, ' + dur(r.secs[next]) + ' de route'));
+      li.append(hour(sec), sg, body); return li;
+    };
+    let sec = trip.start, halts = 0; trip.anchors = [];
+    const sum = { distance_km: Math.round(r.km), conduite: dur(r.sec), depart: clock(trip.start), date: trip.day, etapes: [], alertes: notes, conseils: tips };
+    const levels = c.dual ? cap(nameOf(c.fuel)) + ' à ' + nf(c.level * 100) + ' %, ' + nameOf(c.fuel2) + ' à ' + nf(c.level2 * 100) + ' %' : (c.fuel === 'elec' ? 'Batterie à ' : 'Réservoir à ') + nf(c.level * 100) + ' %';
+    $('steps').replaceChildren(step({ cls: 'end', sec, ico: 'car', title: trip.a.label, lines: [levels], own: btn('link', 'Changer les niveaux', () => open('s-car')), next: 0 }), ...stops.map((s, i) => {
+      const st = sim.steps[i]; sec += r.secs[i]; const at = sec, rest = pause(s, st); sec += rest; halts += rest;
       trip.anchors.push({ km: s.km, leave: sec, meal: s.meal });
-      const at = clock(sec - pause(s, st)), open = s.resto ? openAt(s, sec - pause(s, st)).text : '';
-      sum.etapes.push(s.type === 'fuel' ? { plein: s.name, heure: at, km: Math.round(st.km), achats: st.buys.map((b) => ({ carburant: FUELS[b.fuel], prix_unitaire: b.price, quantite: Math.round(b.litres), unite: unit(b.fuel), euros: +b.euros.toFixed(2) })), ...(st.charge != null ? { charge_min: Math.round(st.charge / 60), jusqu_a_pourcent: Math.round(st.to * 100), borne_kw: s.kw } : {}) } : { id: s.id, arret: s.name, type: s.kind, heure: at, km: Math.round(st.km), ...(open ? { statut: open } : {}) });
-      return s.type === 'fuel'
-        ? li('fuel', title(s, st), st.charge != null ? [when, dur(st.charge) + ' de charge jusqu’à ' + nf(st.to * 100) + ' %', nf(st.buys[0].litres) + ' kWh, environ ' + nf(st.buys[0].euros, 2) + ' €', 'Il restait ' + left(st) + '.', [s.brand, 'jusqu’à ' + nf(s.kw) + ' kW', s.n > 1 && s.n + ' points'].filter(Boolean).join(', '), s.addr, s.tarif && 'Tarif déclaré : ' + s.tarif] : [when, ...st.buys.map((b) => (st.buys.length > 1 ? FUELS[b.fuel] + ' : ' : '') + nf(b.price, 3) + ' €/L, ' + nf(b.litres, 1) + ' L, ' + nf(b.euros, 2) + ' €'), 'Il restait ' + left(st) + '.', s.addr + (s.motorway ? ' (autoroute)' : '')], s)
-        : li('poi', s.name, [s.kind + ', ' + when, open], s, true);
-    }), li('', trip.b.label, ['Arrivée vers ' + clock(sec + r.secs[r.secs.length - 1]) + (fuelOk ? ', il reste ' + left(sim.steps[sim.steps.length - 1]) : '')], trip.b));
-    sum.arrivee = clock(sec + r.secs[r.secs.length - 1]); sum.carburant_euros = +sim.paid.toFixed(2); trip.summary = sum;
+      const oh = s.resto && openAt(s, at), money = (b) => nf(b.euros, 2) + ' €';
+      sum.etapes.push(s.type === 'fuel' ? { plein: s.name, heure: clock(at), km: Math.round(st.km), achats: st.buys.map((b) => ({ carburant: FUELS[b.fuel], prix_unitaire: b.price, quantite: Math.round(b.litres), unite: unit(b.fuel), euros: +b.euros.toFixed(2) })), ...(st.charge != null ? { charge_min: Math.round(st.charge / 60), jusqu_a_pourcent: Math.round(st.to * 100), borne_kw: s.kw } : {}) } : { id: s.id, arret: s.name, type: s.kind, heure: clock(at), km: Math.round(st.km), ...(oh ? { statut: oh.text } : {}) });
+      const common = { sec: at, p: s, next: i + 1 }, km = 'Kilomètre ' + nf(st.km), cls = i < trip.leg ? ' done' : '';
+      if (s.type !== 'fuel') return step({ ...common, cls: (s.resto ? 'eat' : 'poi') + cls, ico: s.resto ? 'fork' : 'view', title: s.name, lines: [s.kind + ', ' + dur(rest) + ' sur place', oh && el('small', 'oh ' + oh.state, cap(oh.text))], mine: true });
+      if (st.charge != null) return step({ ...common, cls: 'fuel' + cls, ico: 'bolt', title: title(s, st), lines: [dur(st.charge) + ' de charge jusqu’à ' + nf(st.to * 100) + ' %', nf(st.buys[0].litres) + ' kWh, environ ' + money(st.buys[0])], info: [[s.brand, 'jusqu’à ' + nf(s.kw) + ' kW', s.n > 1 && s.n + ' points'].filter(Boolean).join(', '), s.addr, s.tarif && 'Tarif déclaré : ' + s.tarif, km + ', il restait ' + left(st)] });
+      return step({ ...common, cls: 'fuel' + cls, ico: 'fuel', title: title(s, st), lines: st.buys.map((b) => (st.buys.length > 1 ? cap(FUELS[b.fuel]) + ' : ' : '') + nf(b.litres, 1) + ' L à ' + nf(b.price, 3) + ' €, soit ' + money(b)), info: [s.addr + (s.motorway ? ' (autoroute)' : ''), km + ', il restait ' + left(st)] });
+    }));
+    sec += r.secs[r.secs.length - 1]; $('steps').append(step({ cls: 'end', sec, ico: 'flag', title: trip.b.label, p: trip.b, lines: [fuelOk && 'Il reste ' + left(end)] }));
+    // Panneau
+    $('s-from').textContent = 'Depuis ' + trip.a.label; $('s-to').textContent = trip.b.label; $('s-km').textContent = nf(r.km) + ' km'; $('s-arr').textContent = clock(sec); $('s-h').textContent = dur(sec - trip.start);
+    $('s-eur').textContent = fuels.length ? nf(sim.paid, 2) + ' €' : '0 €'; $('s-eur-l').textContent = c.fuel !== 'elec' ? 'Carburant' : c.dual ? 'Énergie' : 'Recharge';
+    sum.arrivee = clock(sec); sum.duree_totale = dur(sec - trip.start); sum.carburant_euros = +sim.paid.toFixed(2); trip.summary = sum;
+    // Départ : tout le trajet d'un coup, ou étape par étape avec Waze
     const nav = APPS[$('app').value];
-    $('nav').replaceChildren(...(nav.all ? [link(nav.all(trip.a, trip.b, stops), 'Tout le trajet dans ' + nav.name + (nav === APPS.google && stops.length > 9 ? ' (9 premiers arrêts)' : ''))] : [el('p', 'hint', 'Avec Waze, lancez chaque étape depuis sa ligne.')]));
+    if (nav.all) { const a = link(nav.all(trip.a, trip.b, stops), ''); a.className = 'go'; a.append(icon('nav'), 'Partir avec ' + nav.name); $('nav').replaceChildren(...(nav === APPS.google && stops.length > 9 ? [el('p', '', 'Google Maps ne prendra que les 9 premiers arrêts.')] : []), a); }
+    else {
+      const go = (k) => { trip.leg = k; render(...trip.view.args); }, k = Math.min(trip.leg, targets.length), p = targets[k], head = el('p'); head.append(el('span', '', p ? (targets.length > 1 ? 'Étape ' + (k + 1) + ' sur ' + targets.length : 'Trajet direct') : 'Toutes les étapes sont lancées'), ...(k ? [btn('link', 'Étape précédente', () => go(k - 1))] : []));
+      if (p) { const a = link(nav.one(p), ''); a.className = 'go'; a.append(icon('nav'), 'Waze vers ' + (p.name || p.label)); a.addEventListener('click', () => setTimeout(() => go(k + 1), 800)); $('nav').replaceChildren(head, a); } else $('nav').replaceChildren(head);
+    }
+    // Carte
     routeGeo = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.coords } }; drawRoute();
-    stopMarks.forEach((m) => m.remove());
-    const tag = (text, c, p, name) => { const b = el('button', 'mk', text); b.type = 'button'; b.style.setProperty('--c', c); const pop = el('div'); pop.append(el('b', '', name), ...(p ? [goTo(p)] : [])); return marker(b, (p || {}).at, pop); };
-    stopMarks = [tag('Départ', '#10201b', trip.a, trip.a.label), ...stops.flatMap((s, i) => s.type === 'fuel' ? [tag(sim.steps[i].charge != null ? nf(s.kw) + ' kW' : nf(sim.steps[i].buys[0].price, 3) + ' €', '#0b6e4f', s, title(s, sim.steps[i]))] : []), tag('Arrivée', '#10201b', trip.b, trip.b.label)];
-    document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact')?.classList.remove('maplibregl-compact-show'); // les sources restent derrière le « i »
-    const box = new maplibregl.LngLatBounds(); r.coords.forEach((c) => box.extend(c)); renderPois(); map.fitBounds(box, { padding: innerWidth < 860 ? { top: 50, bottom: 75, left: 50, right: 50 } : 60, duration: 600 });
+    stopMarks.forEach((m) => m.remove()); stopPins = new Map();
+    const tag = (text, color, p, name) => { const b = el('button', 'mk', text); b.type = 'button'; b.style.setProperty('--c', color); const pop = el('div'); pop.append(el('b', '', name), goTo(p)); const m = marker(b, p.at, pop); stopPins.set(p.id, m); return m; };
+    stopMarks = [tag('Départ', '#13181f', trip.a, trip.a.label), ...stops.flatMap((s, i) => s.type === 'fuel' ? [tag(sim.steps[i].charge != null ? nf(s.kw) + ' kW' : nf(sim.steps[i].buys[0].price, 3) + ' €', '#0a4a9e', s, title(s, sim.steps[i]))] : []), tag('Arrivée', '#13181f', trip.b, trip.b.label)];
+    const path = String(r.coords[0]) + r.coords.length + r.km; renderPois(); foldCredits();
+    if (trip.path !== path) { trip.path = path; fit(); }
+    keepTrip();
+  }
+  // Le dernier trajet reste dans ce navigateur : on le retrouve en revenant de Waze, même si la page a été fermée
+  const FORM = ['tmin', 'near', 'level', 'level2'];
+  function keepTrip() {
+    const [stops, r, ...rest] = trip.view.args, thin = (x) => Trip.line(x, 1).map((p) => p.c.map((v) => +v.toFixed(5)));
+    const slim = (s) => { const { oh, find, ...x } = s; return s.resto ? { ...x, oh } : x; };
+    try { localStorage.setItem('trajet-dernier', JSON.stringify({ v: 1, saved: Date.now(), day: trip.day, time: $('at').value, active: garage.active, form: Object.fromEntries(FORM.map((k) => [k, $(k).value])), a: trip.a, b: trip.b, car: trip.car, start: trip.start, ln: trip.ln.map((p) => ({ c: p.c.map((v) => +v.toFixed(5)), km: +p.km.toFixed(3), s: Math.round(p.s) })), km: trip.km, sec: trip.base.sec, cold: trip.cold, deps: trip.deps, chosen: trip.chosen, leg: trip.leg, mealAt, args: [stops.map(slim), { km: r.km, sec: r.sec, legs: r.legs, secs: r.secs, coords: thin(r.coords) }, ...rest] })); } catch (e) { log('trajet non gardé', e); }
+  }
+  function restore(o) {
+    const n = ++run, coords = o.ln.map((p) => p.c); mealAt = o.mealAt || {}; ends.from = o.a; ends.to = o.b; $('from').value = o.a.label; $('to').value = o.b.label; $('day').value = o.day; $('at').value = o.time; FORM.forEach((k) => { $(k).value = o.form[k]; });
+    if (garage.list.some((v) => v.id === o.active)) { garage.active = o.active; setSpecs(mine().specs); }
+    trip = { a: o.a, b: o.b, car: o.car, start: o.start, day: o.day, ln: o.ln, km: o.km, base: { coords, km: o.km, sec: o.sec, legs: [o.km], secs: [o.sec], times: o.ln.map((p) => p.s) }, stations: null, cold: o.cold, deps: o.deps, pois: [], chosen: o.chosen, meals: ticked('meal'), eats: [], found: [], radius: +$('detour').value, anchors: [], words: null, leg: o.leg };
+    if (o.args[2].min == null) o.args[2].min = Infinity; render(...o.args); refresh(); loadHours().then(() => { if (!stale(n)) { render(...trip.view.args); fill(n, readFree()); } });
   }
 
   function renderSpec() {
-    const seen = new Map();
-    trip.stations.forEach((s) => { const d = depOf(s.cp); if (!SPEC[d]) return; const p = Trip.project(s.at, trip.ln, 5); if (p && (!seen.has(d) || p.km < seen.get(d))) seen.set(d, p.km); });
-    const l = [...seen].sort((a, b) => a[1] - b[1]);
+    const seen = new Map(trip.stations ? [] : trip.deps); // un trajet repris garde la liste de ses départements
+    (trip.stations || []).forEach((s) => { const d = depOf(s.cp); if (!SPEC[d]) return; const p = Trip.project(s.at, trip.ln, 5); if (p && (!seen.has(d) || p.km < seen.get(d))) seen.set(d, p.km); });
+    const l = trip.deps = [...seen].sort((a, b) => a[1] - b[1]);
     $('spec').hidden = !l.length || !cats().includes('gout');
-    $('spec-s').textContent = l.length + (l.length > 1 ? ' départements' : ' département');
     $('spec-l').replaceChildren(...l.map(([d]) => { const li = el('li'), div = el('div'); div.append(el('b', '', DEPN[d]), el('small', '', SPEC[d])); li.append(div); return li; }));
   }
 
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
-  let limit = 12;
-  $('more').onclick = () => { limit += 12; renderPois(); };
+  let limit = 5;
+  $('more').onclick = () => { limit += 10; renderPois(); };
   function renderPois(fresh) {
-    if (fresh) limit = 12;
+    if (fresh) limit = 5;
     const { pois, chosen } = trip, open = [], on = (p) => chosen.some((x) => x.id === p.id);
     $('pois').hidden = !pois.length && !fresh && !(cats().length || (trip.words || []).length) || !trip.words;
-    $('pois-s').textContent = pois.length ? pois.length + (pois.length > 1 ? ' lieux' : ' lieu') : 'Rien trouvé';
-    $('pois-h').textContent = pois.length ? (pois.length === 120 ? 'Les 120 lieux les plus fiables en route' : pois.length + (pois.length > 1 ? ' lieux trouvés' : ' lieu trouvé')) + '. Ajoutez ce qui vous tente, le trajet se retrace avec les pleins.' : 'Rien trouvé' + ((trip.words || []).length ? ' pour « ' + trip.words.join(' », « ') + ' »' : ' avec ces critères') + '. Élargissez la distance à la route ou changez de curiosité.';
+    $('pois-h').textContent = pois.length ? (pois.length === 120 ? 'Les 120 lieux les plus fiables en route' : pois.length + (pois.length > 1 ? ' lieux trouvés' : ' lieu trouvé')) + '. Le trajet se retrace à chaque ajout.' : 'Rien trouvé' + ((trip.words || []).length ? ' pour « ' + trip.words.join(' », « ') + ' »' : ' avec ces critères') + '. Élargissez la distance à la route ou changez de curiosité.';
     const button = (p) => { const b = el('button', 'add', on(p) ? 'Retirer' : 'Ajouter'); b.type = 'button'; b.setAttribute('aria-pressed', on(p)); b.setAttribute('aria-label', (on(p) ? 'Retirer ' : 'Ajouter ') + p.name); b.onclick = () => toggle(p); return b; };
-    const text = (p) => { const d = el('div'); d.append(el('b', '', p.name), el('small', '', p.kind + ', ' + (p.resto ? 'vers ' + clock(passAt(p.km, p.meal)) + ', ' : '') + 'km ' + nf(p.km) + ', à ' + nf(p.off, 1) + ' km de la route')); if (p.resto) d.append(el('small', 'oh ' + openAt(p, passAt(p.km, p.meal)).state, cap(openAt(p, passAt(p.km, p.meal)).text))); if (p.url) d.append(link(p.url, /wikidata\.org/.test(p.url) ? 'Fiche Wikidata' : 'Site web')); return d; };
+    const text = (p) => { const d = el('div'); d.append(btn('nm', p.name, () => spot(p)), el('small', '', p.kind + ', ' + (p.resto ? 'vers ' + clock(passAt(p.km, p.meal)) + ', ' : '') + 'km ' + nf(p.km) + ', à ' + nf(p.off, 1) + ' km de la route')); if (p.resto) d.append(el('small', 'oh ' + openAt(p, passAt(p.km, p.meal)).state, cap(openAt(p, passAt(p.km, p.meal)).text))); if (p.url) d.append(link(p.url, /wikidata\.org/.test(p.url) ? 'Fiche Wikidata' : 'Site web')); return d; };
     const shown = pois.filter((p, i) => i < limit || on(p)).sort((a, b) => a.km - b.km);
     $('pois-l').replaceChildren(...shown.map((p) => { const li = el('li'); li.append(text(p), button(p)); return li; }));
     $('more').hidden = limit >= pois.length;
     // Un bloc par repas : les restaurants où l'on passe à la bonne heure
     $('eat').hidden = !trip.meals.length || !trip.words;
     $('eat-l').replaceChildren(...trip.meals.flatMap((k) => {
-      const m = MEALS[k], w = mealWindow(k), end = passAt(trip.km, k), t = (p) => passAt(p.km, k) / 3600, title = el('b', '', m.label);
+      const m = MEALS[k], w = mealWindow(k), end = passAt(trip.km, k), t = (p) => passAt(p.km, k) / 3600, title = el('h3', '', m.label); title.style.marginTop = '12px';
       const near = trip.eats.filter((p) => t(p) >= w.from && t(p) <= w.to).map((p) => ({ ...p, meal: k, open: openAt(p, passAt(p.km, k)).state })).sort((a, b) => b.score - a.score);
       const mix = (state) => weave(groupBy(near.filter((p) => p.open === state && !on(p)), (p) => Math.floor(t(p) * 4)));
       const picks = [...chosen.filter((p) => p.resto && p.meal === k), ...[...mix('open'), ...mix('unknown')].slice(0, 8)].sort((a, b) => a.km - b.km), shut = near.filter((p) => p.open === 'closed').length;
       open.push(...picks);
       if (picks.length) { const ul = el('ul', 'list'); ul.append(...picks.map((p) => { const li = el('li'); li.append(text(p), button(p)); return li; })); return [title, el('p', 'hint', 'Là où vous passez entre ' + clock(w.from * 3600) + ' et ' + clock(w.to * 3600) + ', ouverts d’abord.' + (shut ? ' ' + shut + (shut > 1 ? ' restaurants fermés à cette heure sont masqués.' : ' restaurant fermé à cette heure est masqué.') : '')), ul]; }
+      if (trip.waiting) return [title, el('p', 'hint', 'Recherche des restaurants…')];
       return [title, el('p', 'hint', trip.start > w.to * 3600 ? 'Vous partez après ' + m.le + '.' : end < w.from * 3600 ? 'Vous arrivez vers ' + clock(end) + ', avant ' + m.le + '.' : 'Aucun restaurant trouvé à moins de ' + trip.radius + ' km de la route à cette heure-là. Élargissez la distance.')];
     }));
-    $('eat-s').textContent = open.length ? open.length + (open.length > 1 ? ' restaurants' : ' restaurant') : 'Rien à cette heure';
     poiMarks.forEach((m) => m.remove()); poiMarks = new Map();
-    new Map([...chosen, ...trip.found, ...open, ...shown].map((p) => [p.id, p])).forEach((p) => { const d = el('button', 'dot' + (on(p) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', p.name); const pop = text(p); pop.append(button(p)); poiMarks.set(p.id, marker(d, p.at, pop)); });
+    new Map([...chosen, ...trip.found, ...open, ...shown].map((p) => [p.id, p])).forEach((p) => { const d = el('button', 'dot' + (p.resto ? ' eat' : '') + (on(p) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', p.name); const pop = text(p); pop.append(button(p)); poiMarks.set(p.id, marker(d, p.at, pop)); });
   }
-  $('form').addEventListener('input', refresh); refresh();
+  document.addEventListener('input', refresh); refresh();
+  $('ai').open = $('ask').hidden; recents();
+  // Rechargement pendant un trajet, par exemple au retour de Waze : on rouvre le trajet
+  if (location.hash === HASH.trip) { const last = stored('trajet-dernier'); try { if (last && last.v === 1) { restore(last); setView('trip', 'first'); } } catch (e) { log('trajet illisible', e); trip = null; } }
+  else if (location.hash === HASH.chat) setView('chat', 'first');
+  if (view() === 'plan') { history.replaceState({ v: 'plan' }, '', location.pathname + location.search); if (wide.matches && $('from').value) $('to').focus(); }
 }
 </script>
 </body>
