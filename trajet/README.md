@@ -10,7 +10,7 @@ Page statique : tout le calcul se fait dans `index.html`.
 | Bornes de recharge | Base nationale IRVE consolidée, via public.opendatasoft.com |
 | Températures | Open-Meteo, 15 jours au plus, ou saisies à la main |
 | Curiosités | `lieux.json`, généré par `lieux.py` depuis Overture Maps |
-| Restaurants et horaires | OpenStreetMap en direct, via public.opendatasoft.com. Un tiers environ des fiches ont des horaires |
+| Restaurants, restauration rapide et horaires | OpenStreetMap en direct, via public.opendatasoft.com. Un tiers environ des fiches ont des horaires |
 
 Pour rafraîchir les curiosités : `pip install pyarrow && python3 lieux.py <version Overture>` (environ 3 minutes).
 
@@ -23,6 +23,8 @@ Trois écrans, chacun avec son adresse, pour que le bouton Retour fonctionne :
 - **Accueil** : choisir une destination dans la liste trace le trajet. Le départ, la voiture et les destinations récentes sont repris.
 - **Trajet** (`#trajet`) : heure d'arrivée, feuille de route, arrêts à ajouter, et le bouton de départ toujours visible. Changer l'heure, la voiture ou les niveaux retrace tout seul. Cocher une envie cherche sans retracer.
 - **Demander** (`#demander`) : le LLM local.
+
+Le champ de recherche du trajet comprend les envies, les mots et les enseignes, même mal écrites : « macdo à 13h », « abbaye ». Une enseigne est cherchée sur toute la route, d'abord dans le rayon choisi, puis à 12 et 25 km si rien n'est trouvé. Les enseignes connues et leurs variantes sont dans `BRANDS` et `ALIAS`.
 
 Deux fiches pour la voiture : ce qui ne change pas (énergies, consos, pleins, recharge, marge, navigation) et ce qui dépend du trajet (niveaux au départ, froid).
 
@@ -44,7 +46,7 @@ La police est Overpass (`overpass.woff2`, licence SIL OFL 1.1, © The Overpass P
 
 Dans la page, « Demander », puis « Brancher mon LLM » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
 
-Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants`, `chercher_lieux`, `chercher_stations`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
+Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants` (par heure, cuisine ou enseigne), `chercher_lieux`, `chercher_stations`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
 
 Le modèle doit savoir appeler des outils, avec un contexte d'au moins 16 000 tokens (réglage « Context Length » au chargement du modèle dans LM Studio).
 
