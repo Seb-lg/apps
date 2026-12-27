@@ -26,7 +26,7 @@ Trois écrans, chacun avec son adresse, pour que le bouton Retour fonctionne :
 
 Deux fiches pour la voiture : ce qui ne change pas (énergies, consos, pleins, recharge, marge, navigation) et ce qui dépend du trajet (niveaux au départ, froid).
 
-Tout reste dans le navigateur (`localStorage`), donc propre à chaque appareil et à chaque adresse du site : voitures, réglages, destinations récentes et dernier trajet. Ce dernier se rouvre au rechargement, sans réseau pour la feuille de route.
+Tout reste dans le navigateur (`localStorage`), donc propre à chaque appareil et à chaque adresse du site : voitures, réglages, destinations récentes et dernier trajet. Ce dernier se rouvre au rechargement, sans recalcul des pleins.
 
 **Waze** : son lien n'accepte qu'une destination, sans étapes. Le bouton de départ avance donc d'un arrêt à chaque lancement. Google Maps et Plans prennent tout le trajet.
 
