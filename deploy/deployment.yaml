@@ -37,6 +37,22 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
+        # Relais trafic du planificateur (Bison Futé). Attend que trajet/serveur.py soit dans main.
+        # Il garde la réponse 3 minutes en mémoire : reste à 1 réplica.
+        - name: trajet-relais
+          image: python:3.13-slim
+          command: ["sh", "-c"]
+          args:
+            - until [ -f /git/current/trajet/serveur.py ]; do sleep 15; done;
+              exec python3 -u /git/current/trajet/serveur.py 8000
+          securityContext:
+            runAsUser: 65533
+            runAsGroup: 65533
+          volumeMounts:
+            - { name: git, mountPath: /git, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
         - name: nginx
           image: nginx:stable-alpine
           ports:

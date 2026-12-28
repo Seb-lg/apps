@@ -3,6 +3,8 @@
 nginx sert le dépôt, et un conteneur git-sync le récupère toutes les minutes depuis `main`.
 Pas d'image à construire : un push sur `main` est en ligne environ une minute après.
 Le LLM est relayé sous `/llm/`, à la même adresse que le site.
+Le trafic en direct du planificateur (`/trajet/infos-route.json`) passe par `trajet/serveur.py`,
+lancé dans un conteneur Python du même pod. Il lui faut un accès HTTPS sortant vers tipi.bison-fute.gouv.fr.
 
 ## 1. Déployer le site
 
