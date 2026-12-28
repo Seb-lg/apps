@@ -1,6 +1,6 @@
 # Mon trajet
 
-Page statique : tout le calcul se fait dans `index.html`.
+Page statique : tout le calcul se fait dans `index.html`. Seul le trafic a besoin d'un petit relais, `serveur.py`.
 
 | Donnée | Source |
 | --- | --- |
@@ -9,12 +9,15 @@ Page statique : tout le calcul se fait dans `index.html`.
 | Prix des carburants | data.economie.gouv.fr, prix de plus de 30 jours ignorés |
 | Bornes de recharge | Base nationale IRVE consolidée, via public.opendatasoft.com |
 | Températures | Open-Meteo, 15 jours au plus, ou saisies à la main |
+| Neige et brouillard | Open-Meteo, un point tous les 5 km ou plus, lu à l'heure de passage |
+| Équipement hiver obligatoire | `zones-hiver.json`, généré par `zones-hiver.py` depuis la liste de la Sécurité routière |
+| Routes fermées, incidents, travaux, vitesses | Bison Futé en direct, relayé par `serveur.py` |
 | Curiosités | `lieux.json`, généré par `lieux.py` depuis Overture Maps |
 | Restaurants, restauration rapide et horaires | OpenStreetMap en direct, via public.opendatasoft.com. Un tiers environ des fiches ont des horaires |
 
 Pour rafraîchir les curiosités : `pip install pyarrow && python3 lieux.py <version Overture>` (environ 3 minutes).
 
-En local, passer par `python3 -m http.server` : ouvert en double-clic, le fichier ne peut pas lire `lieux.json`.
+En local : `python3 serveur.py`, puis http://localhost:8000. Rien à installer. Un simple serveur de fichiers (`python3 -m http.server`) marche aussi, sans le trafic. Ouvert en double-clic, le fichier ne peut pas lire `lieux.json`.
 
 ## Utilisation
 
@@ -34,6 +37,16 @@ Tout reste dans le navigateur (`localStorage`), donc propre à chaque appareil e
 
 La police est Overpass (`overpass.woff2`, licence SIL OFL 1.1, © The Overpass Project Authors).
 
+## Infos route
+
+La section « Sur la route » du trajet, et l'outil `infos_route` du LLM.
+
+- **Équipement hiver** : du 1er novembre au 31 mars. La liste nationale date d'octobre 2022 ; l'Isère suit son arrêté de janvier 2026. Pour un arrêté plus récent, compléter `MISES_A_JOUR` dans `zones-hiver.py`, puis `pip install openpyxl shapely && python3 zones-hiver.py` (environ 1 minute). Les communes concernées en partie sont laissées de côté : les panneaux font foi.
+- **Neige** : épaisseur au sol et chutes prévues, pas l'état de la chaussée.
+- **Brouillard** : visibilité sous 1 km avec un air saturé, ou brouillard annoncé, deux jours avant au plus. Comparé à 4 460 relevés de stations Météo-France (20 octobre au 3 novembre 2026), il voit environ un brouillard sur deux, et une alerte sur trois se confirme.
+- **Trafic** : le navigateur n'a pas le droit de lire Bison Futé, d'où `serveur.py`. Il répond sur `/infos-route.json`, gardé 3 minutes. Il ne couvre que le réseau national non concédé : ni les autoroutes à péage, ni la plupart des départementales. Une panne ou un accident n'est montré que si l'on passe dans les 3 heures, une vitesse mesurée dans les 90 minutes. Un ralentissement, c'est moins de 60 % de la vitesse normale.
+- **Cols** : l'itinéraire les croit tous ouverts. Ceux de `PASSES` sont signalés pendant leur fermeture habituelle ; dates 2026 d'[Alti-Mag](https://www.alti-mag.com/alti-actus/fermeture-cols-alpes) pour les Alpes, approximatives pour les Pyrénées, le Cantal et les Vosges.
+
 ## Carburants
 
 - **Deux énergies** : n'importe quelle paire, chacune avec son réservoir. La page choisit, kilomètre par kilomètre, la moins chère selon sa conso et son prix. La marge est gardée sur la seconde (jamais sur la batterie d'un hybride). C'est un calcul, pas un avis sur ce que le moteur accepte.
@@ -46,7 +59,7 @@ La police est Overpass (`overpass.woff2`, licence SIL OFL 1.1, © The Overpass P
 
 Dans la page, « Demander », puis « Brancher mon LLM » : l'adresse d'un serveur compatible OpenAI (LM Studio, Ollama, vLLM, llama.cpp), terminée par `/v1`, et le nom du modèle. Ces réglages restent dans le navigateur.
 
-Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants` (par heure, cuisine ou enseigne), `chercher_lieux`, `chercher_stations`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
+Le LLM agit avec des outils (appel de fonctions) que la page exécute : `planifier_trajet`, `chercher_restaurants` (par heure, cuisine ou enseigne), `chercher_lieux`, `chercher_stations`, `infos_route`, `ajouter_arret`, `retirer_arret`. La route, l'autonomie, les pleins et les horaires restent calculés par la page. Pour ajouter un outil, compléter l'objet `TOOLS` dans `index.html`.
 
 Le modèle doit savoir appeler des outils, avec un contexte d'au moins 16 000 tokens (réglage « Context Length » au chargement du modèle dans LM Studio).
 
